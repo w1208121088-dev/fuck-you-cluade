@@ -1,81 +1,62 @@
-# 公证所交易市场 v1.1 — Cloudflare Workers / GitHub 部署版
+# 公证所交易市场 v1.2 — 枪械与弹药市场版
 
-这是从原 Railway/FastAPI 版本迁移后的 Cloudflare 版本。它使用 Cloudflare Worker + Durable Object + Durable Object SQLite + Workers Static Assets。
+这是基于现有 Cloudflare Workers + Durable Objects + Durable Object SQLite + Workers Static Assets 项目的增量版本。
 
-## 最简单的部署方式：GitHub → Cloudflare
+## 本版新增
 
-你不需要在电脑安装 Node.js，也不需要安装 Wrangler。
+- 枪械市场：霰弹、长枪、手枪三个分区。
+- 枪械主页面：简洁产品展示布局，左侧展示文档数值与描述，右侧展示原文档图片；左右箭头切换同一分区内的枪械。
+- 枪械交易副页面：按当前分区显示名称、文档中的首行描述、价格、市场库存、个人持仓和买卖控件。文档标注“市场暂无”的条目显示锁定标志，不能交易。
+- 弹药市场：霰弹类、步枪弹类、手枪弹类三个分区；每项展示描述、文档中的游戏数值、Perk、价格、库存、个人持仓和交易控件。
+- 从用户提供的 Word 文档中提取并部署 22 张枪械图片。
+- 原稀有金属、缝纫机兔、玩家余额和持仓逻辑保留。
 
-### 1. 创建 GitHub 仓库
+## 部署
 
-在 GitHub 新建一个仓库，例如：
-
-`gongzhengsuo-market`
-
-然后把**本目录里的所有文件直接上传到仓库根目录**，不要再套一层 `toutiao-github-final/` 文件夹。
-
-仓库最终结构应当是：
+1. 解压 ZIP。
+2. 把解压目录内的 `public/`、`src/`、`package.json`、`wrangler.jsonc`、`README.md` 上传到现有 GitHub 仓库根目录，允许覆盖同路径的旧文件。
+3. 确认目录结构如下：
 
 ```text
-.
-├─ public/
-│  ├─ index.html
-│  └─ bgm.mp3
-├─ src/
-│  └─ index.js
-├─ package.json
-├─ wrangler.jsonc
-└─ README.md
+repository-root/
+├── public/
+│   ├── index.html
+│   ├── bgm.mp3
+│   └── guns/
+│       └── (22 张 PNG 图片)
+├── src/
+│   ├── index.js
+│   └── catalog.js
+├── package.json
+├── wrangler.jsonc
+└── README.md
 ```
 
-### 2. 在 Cloudflare 网页端部署
+4. 提交到 `main` 分支。已连接 GitHub 的 Cloudflare Workers Builds 会自动部署。
 
-进入 Cloudflare Dashboard：
+不需要创建新的 Worker，也不需要更改 Durable Object 绑定。`MarketDurableObject` 类名和 `MARKET` 绑定保持不变。
 
-`Workers & Pages` → `Create application` → `Import a repository`
+## 数据与价格
 
-选择刚才的 GitHub 仓库。
+- 文档中的人民币标价按 1￥ = 1 钞计；美元标价按项目货币约定 1 USD = 3 钞计。市场统一使用钞结算。
+- 枪械初始库存按基础价格分层：价格越高，初始库存越低；少数高价商品初始库存为 1 支。
+- 买入会消耗市场库存并形成买方压力，推高价格；卖出会增加市场库存并形成供给压力，压低价格。价格同时受短周期随机波动、低库存稀缺溢价、向基础价回归和每两小时市场事件影响。
+- 市场每 10 秒刷新一次价格；每两小时有一次随机市场事件。
+- 所有枪械与弹药交易均使用整数数量。
 
-如果页面要求填写构建设置，使用：
+## 当前保留锁定的条目
 
-- **Build command：** `npx wrangler deploy`
-- **Deploy command：** 留空（如果界面要求填写 Deploy command，则同样填写 `npx wrangler deploy`）
-- **Build output directory：** 留空
-- **Root directory：** `/`
+- 枪械：Beretta 1301 Mod2、“飓风”Шквал、Knight's Armament L403A1、M1895 短截型、Daydream in Black。文档标价为“市场暂无”，展示为 🔒，不能交易。
+- 弹药：`.277 Wolverine（Silver）` 和 `.405 WCF`。文档分别注明太子任务供应解锁、完成任意一个剧本解锁；当前项目没有任务/剧本解锁模块，因此先保留锁定状态，显示文档基础价格与解锁条件，不允许交易。
 
-项目根目录已经包含 `wrangler.jsonc`，Cloudflare 会据此创建 Worker、Durable Object 和 SQLite migration，同时部署 `public/` 中的网页和音频资源。
+## 文档录入说明
 
-### 3. 部署完成
+- 枪械数量：霰弹 4 项、长枪 11 项、手枪 7 项，共 22 项。
+- 弹药数量：霰弹类 5 项、步枪弹类 20 项、手枪弹类 7 项，共 32 项。
+- QBZ-191 的两组模式数值按文档分开呈现；空白数值显示为“—”。
+- 文档中 DVC12 价格原文写作 `100￥/1a`，市场按每发 100 钞录入，并保留来源注记。
+- 文档未提供 `5.66×120mm` 的描述，因此市场卡片标注“文档未提供描述”。
 
-Cloudflare 会生成 `*.workers.dev` 地址。直接打开该地址即可。
+## 数据库兼容
 
-HTTPS 页面下，前端会自动把 `/ws/<player_id>` 连接转换为 `wss://`，不需要手动修改 WebSocket 地址。
-
-## 项目结构
-
-- `src/index.js`：Worker + Durable Object 后端
-- `public/index.html`：原来的 Windows 95 风格前端
-- `public/bgm.mp3`：背景音乐
-- `wrangler.jsonc`：Cloudflare Worker / Durable Object 配置
-- `package.json`：Cloudflare 构建所需的 Wrangler 依赖
-
-## 与原 Railway/Python 版本的对应关系
-
-| 原版本 | Cloudflare 版本 |
-|---|---|
-| FastAPI | Worker `fetch()` |
-| `/ws/{player_id}` | Worker 转发到 Durable Object |
-| `asyncio` 定时循环 | Durable Object Alarm |
-| SQLite `game.db` | Durable Object SQLite |
-| 进程内连接池 | Durable Object WebSocket API |
-| `static/` | Workers Static Assets `public/` |
-
-## 关于原来的 game.db
-
-你上传给我的这份 `game.db` 中 `players` 表目前没有玩家记录，因此这次迁移不需要导入旧玩家数据。
-
-如果 Railway 线上实际运行的数据库已经产生玩家资料，需要从 Railway 上那份数据库单独导出后再迁移；本版本不会自动读取 Railway 数据库。
-
-## 登录机制
-
-原程序使用玩家自行输入的名称作为 `player_id`，没有密码认证。这一行为在迁移过程中保持不变。
+部署时会在现有 `players` 表中按需增加 `guns` 和 `ammo` 两个 JSON 持仓列，并新建 `catalog_market` 商品与库存表。不会删除或重置现有玩家的现金、稀有金属持仓、缝纫机兔持仓，也不会重置已存在的金属/兔子市场报价。

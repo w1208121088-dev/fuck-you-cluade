@@ -1,508 +1,306 @@
 <!DOCTYPE html>
-<html lang="zh">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>公证所交易市场</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Tahoma, "MS Sans Serif", SimSun, sans-serif; background: #008080; color: #000; min-height: 100vh; font-size: 13px; }
+  button, input { font: inherit; }
 
-  body {
-    font-family: "Tahoma", "MS Sans Serif", "SimSun", sans-serif;
-    background: #008080;
-    color: #000;
-    min-height: 100vh;
-    font-size: 13px;
-  }
+  /* Windows 95 shell */
+  #login-screen { display:flex; align-items:center; justify-content:center; height:100vh; }
+  #login-screen .dialog { width:320px; background:#c0c0c0; border-top:2px solid #fff; border-left:2px solid #fff; border-right:2px solid #404040; border-bottom:2px solid #404040; box-shadow:4px 4px 0 rgba(0,0,0,.4); }
+  #login-screen .dialog-titlebar { background:linear-gradient(90deg,#000080,#1084d0); color:#fff; font-weight:bold; padding:4px 6px; display:flex; justify-content:space-between; align-items:center; }
+  #login-screen .x { background:#c0c0c0; color:#000; width:18px; height:16px; line-height:14px; text-align:center; border-top:1px solid #fff; border-left:1px solid #fff; border-right:1px solid #404040; border-bottom:1px solid #404040; }
+  #login-screen .dialog-body { padding:20px 24px; text-align:center; }
+  #login-screen .icon { font-size:2.2rem; margin-bottom:6px; }
+  #login-screen h1 { font-size:1rem; margin-bottom:4px; }
+  #login-screen p { color:#222; font-size:.78rem; margin-bottom:14px; }
+  #login-screen input { padding:5px 8px; border:0; background:#fff; color:#000; width:220px; text-align:center; border-top:2px solid #404040; border-left:2px solid #404040; border-right:2px solid #fff; border-bottom:2px solid #fff; margin-bottom:14px; }
+  #login-screen button { padding:6px 28px; background:#c0c0c0; color:#000; border:0; cursor:pointer; border-top:2px solid #fff; border-left:2px solid #fff; border-right:2px solid #404040; border-bottom:2px solid #404040; }
 
-  /* ── 登录界面（伪装成弹出对话框） ── */
-  #login-screen {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 100vh;
-  }
-  #login-screen .dialog {
-    width: 320px;
-    background: #c0c0c0;
-    border-top: 2px solid #fff;
-    border-left: 2px solid #fff;
-    border-right: 2px solid #404040;
-    border-bottom: 2px solid #404040;
-    box-shadow: 4px 4px 0 rgba(0,0,0,0.4);
-  }
-  #login-screen .dialog-titlebar {
-    background: linear-gradient(90deg, #000080, #1084d0);
-    color: #fff;
-    font-weight: bold;
-    padding: 4px 6px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 13px;
-  }
-  #login-screen .dialog-titlebar .x {
-    background: #c0c0c0;
-    color: #000;
-    width: 18px; height: 16px;
-    line-height: 14px;
-    text-align: center;
-    font-size: 11px;
-    font-weight: bold;
-    border-top: 1px solid #fff;
-    border-left: 1px solid #fff;
-    border-right: 1px solid #404040;
-    border-bottom: 1px solid #404040;
-  }
-  #login-screen .dialog-body {
-    padding: 20px 24px;
-    text-align: center;
-  }
-  #login-screen .dialog-body .icon { font-size: 2.2rem; margin-bottom: 6px; }
-  #login-screen h1 { font-size: 1rem; margin-bottom: 4px; }
-  #login-screen p  { color: #222; font-size: 0.78rem; margin-bottom: 14px; }
-  #login-screen input {
-    padding: 5px 8px;
-    font-size: 0.85rem;
-    border: none;
-    background: #fff;
-    color: #000;
-    width: 220px;
-    text-align: center;
-    border-top: 2px solid #404040;
-    border-left: 2px solid #404040;
-    border-right: 2px solid #fff;
-    border-bottom: 2px solid #fff;
-    font-family: inherit;
-    margin-bottom: 14px;
-  }
-  #login-screen input:focus { outline: 1px dotted #000; }
-  #login-screen button {
-    padding: 6px 28px;
-    background: #c0c0c0;
-    color: #000;
-    border: none;
-    font-size: 0.85rem;
-    cursor: pointer;
-    font-family: inherit;
-    border-top: 2px solid #fff;
-    border-left: 2px solid #fff;
-    border-right: 2px solid #404040;
-    border-bottom: 2px solid #404040;
-  }
-  #login-screen button:active {
-    border-top: 2px solid #404040;
-    border-left: 2px solid #404040;
-    border-right: 2px solid #fff;
-    border-bottom: 2px solid #fff;
-  }
+  #app { display:none; flex-direction:column; height:100vh; background:#c0c0c0; }
+  #titlebar { background:linear-gradient(90deg,#000080,#1084d0); color:#fff; font-weight:bold; padding:4px 8px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0; }
+  .winbtns { display:flex; gap:3px; }
+  .winbtns span { background:#c0c0c0; color:#000; width:18px; height:16px; line-height:14px; text-align:center; border-top:1px solid #fff; border-left:1px solid #fff; border-right:1px solid #404040; border-bottom:1px solid #404040; }
+  #topbar { padding:6px 10px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #808080; flex-shrink:0; }
+  #topbar .title { font-weight:bold; }
+  .player-info { font-size:.78rem; }
+  .cash { font-weight:bold; color:#006400; }
+  #bgm-bar { display:flex; align-items:center; gap:8px; padding:4px 10px; border-bottom:1px solid #808080; flex-shrink:0; }
+  #bgm-bar button { padding:2px 10px; background:#c0c0c0; border:0; cursor:pointer; border-top:2px solid #fff; border-left:2px solid #fff; border-right:2px solid #404040; border-bottom:2px solid #404040; }
+  #bgm-bar input { margin-left:auto; width:100px; }
+  #notice { padding:4px 10px; min-height:22px; font-size:.76rem; color:#222; flex-shrink:0; }
+  #notice.ok { color:#006400; }
+  #notice.err { color:#a00000; }
 
-  /* ── 主界面：整体伪装成一个窗口 ── */
-  #app {
-    display: none;
-    flex-direction: column;
-    height: 100vh;
-    background: #c0c0c0;
-  }
+  #tabs { display:flex; gap:2px; padding:0 8px; background:#c0c0c0; flex-shrink:0; }
+  .tab-btn { padding:6px 15px; background:#a0a0a0; border:0; color:#000; cursor:pointer; font-size:.8rem; border-top:2px solid #fff; border-left:2px solid #fff; border-right:2px solid #404040; position:relative; top:2px; }
+  .tab-btn.active { background:#c0c0c0; font-weight:bold; top:0; border-bottom:2px solid #c0c0c0; z-index:2; }
+  #content { flex:1; min-height:0; overflow:hidden; background:#c0c0c0; padding:0 8px 8px; }
+  .tab-panel { display:none; height:100%; overflow-y:auto; padding:10px; background:#fff; border-top:2px solid #404040; border-left:2px solid #404040; border-right:2px solid #fff; border-bottom:2px solid #fff; }
+  .tab-panel.active { display:block; }
+  .coming-soon { display:flex; flex-direction:column; align-items:center; justify-content:center; height:60vh; gap:10px; color:#555; }
+  .coming-soon .big { font-size:2.6rem; }
+  .coming-soon h2 { font-size:1rem; color:#000; font-weight:bold; }
 
-  /* 窗口标题栏 */
-  #titlebar {
-    background: linear-gradient(90deg, #000080, #1084d0);
-    color: #fff;
-    padding: 4px 6px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-shrink: 0;
-    font-weight: bold;
-    font-size: 13px;
-  }
-  #titlebar .winbtns { display: flex; gap: 3px; }
-  #titlebar .winbtns span {
-    background: #c0c0c0;
-    color: #000;
-    width: 18px; height: 16px;
-    line-height: 14px;
-    text-align: center;
-    font-size: 11px;
-    font-weight: bold;
-    border-top: 1px solid #fff;
-    border-left: 1px solid #fff;
-    border-right: 1px solid #404040;
-    border-bottom: 1px solid #404040;
-  }
+  /* Legacy markets */
+  .market-table { width:100%; border-collapse:collapse; font-size:.8rem; }
+  .market-table th { background:#c0c0c0; color:#000; padding:5px 8px; text-align:left; position:sticky; top:0; font-weight:bold; border-top:2px solid #fff; border-left:2px solid #fff; border-right:2px solid #808080; border-bottom:2px solid #808080; }
+  .market-table td { padding:5px 8px; border-bottom:1px solid #c0c0c0; vertical-align:middle; }
+  .market-table tr:nth-child(even) td { background:#efefef; }
+  .market-table tr:hover td { background:#000080; color:#fff; }
+  .market-table tr:hover .price-up { color:#ff8080 !important; }
+  .market-table tr:hover .price-down { color:#80ffff !important; }
+  .price-cell { font-weight:bold; color:#000; }
+  .price-up { color:#aa0000 !important; }
+  .price-down { color:#006400 !important; }
+  .desc-cell { color:#555; font-size:.75rem; max-width:300px; }
+  .holding-cell { color:#333; font-size:.78rem; }
+  .trade-cell { display:flex; gap:4px; align-items:center; }
+  .qty-input { width:64px; padding:3px 5px; background:#fff; border:0; color:#000; font-size:.78rem; border-top:2px solid #404040; border-left:2px solid #404040; border-right:2px solid #fff; border-bottom:2px solid #fff; }
+  .btn-buy,.btn-sell { padding:3px 10px; border:0; font-size:.76rem; cursor:pointer; font-weight:bold; color:#000; background:#c0c0c0; border-top:2px solid #fff; border-left:2px solid #fff; border-right:2px solid #404040; border-bottom:2px solid #404040; }
+  .btn-buy { color:#006400; }
+  .btn-sell { color:#aa0000; }
+  .btn-buy:disabled,.btn-sell:disabled { opacity:.45; cursor:not-allowed; }
+  #conn-dot { display:inline-block; width:8px; height:8px; background:#aa0000; margin-right:4px; border:1px solid #404040; }
+  #conn-dot.on { background:#00aa00; }
 
-  /* 顶栏（菜单条样式） */
-  #topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 12px;
-    background: #c0c0c0;
-    border-bottom: 1px solid #808080;
-    flex-shrink: 0;
-    font-size: 12px;
-  }
-  #topbar .title { font-weight: bold; }
-  #topbar .player-info { color: #000; }
-  #topbar .cash { color: #006400; font-weight: bold; }
+  /* Armory showcase: intentionally clean, restrained product-launch aesthetic. */
+  .armory-shell { background:#f5f5f7; color:#1d1d1f; border-radius:18px; min-height:100%; padding:22px clamp(16px,3vw,42px) 30px; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  .armory-toolbar { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-bottom:20px; }
+  .armory-segments { display:inline-flex; background:#e5e5ea; border-radius:999px; padding:4px; gap:3px; }
+  .armory-segments button { border:0; background:transparent; color:#4a4a4f; padding:8px 22px; border-radius:999px; cursor:pointer; font-size:13px; font-weight:600; }
+  .armory-segments button.active { background:#fff; color:#1d1d1f; box-shadow:0 1px 4px rgba(0,0,0,.12); }
+  .armory-mode { display:flex; align-items:center; gap:12px; color:#777; font-size:12px; }
+  .armory-mode button { border:0; border-radius:999px; padding:10px 16px; color:#fff; background:#1d1d1f; cursor:pointer; font-weight:600; }
+  .armory-mode button:hover { background:#444; }
+  .armory-heading { display:flex; justify-content:space-between; align-items:end; gap:16px; margin:8px 0 24px; }
+  .armory-eyebrow { color:#777; letter-spacing:.13em; text-transform:uppercase; font-size:10px; font-weight:700; }
+  .armory-heading h2 { font-size:clamp(27px,3vw,39px); font-weight:650; letter-spacing:-.035em; margin-top:6px; }
+  .armory-count { color:#86868b; font-size:12px; white-space:nowrap; }
+  .gun-showcase-grid { display:grid; grid-template-columns:minmax(280px,.88fr) minmax(340px,1.12fr); gap:clamp(20px,4vw,54px); align-items:stretch; }
+  .gun-copy { padding:20px 0 12px; }
+  .gun-copy .gun-category-label { color:#86868b; text-transform:uppercase; letter-spacing:.14em; font-size:11px; font-weight:700; }
+  .gun-copy h3 { font-size:clamp(34px,4vw,52px); line-height:1.05; letter-spacing:-.045em; font-weight:650; margin:12px 0 16px; overflow-wrap:anywhere; }
+  .gun-description { color:#55555a; font-size:15px; line-height:1.75; max-width:620px; margin-bottom:24px; }
+  .spec-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-bottom:16px; }
+  .spec-card { background:#fff; border:1px solid #e7e7eb; border-radius:12px; padding:12px 14px; min-height:60px; }
+  .spec-card span { display:block; color:#86868b; font-size:11px; margin-bottom:7px; }
+  .spec-card strong { display:block; color:#1d1d1f; font-size:14px; font-weight:600; }
+  .gun-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:14px 0; }
+  .stat-card { padding:11px 12px; border-radius:12px; background:#e9e9ed; }
+  .stat-card span { display:block; color:#777; font-size:10px; margin-bottom:5px; }
+  .stat-card strong { font-size:18px; letter-spacing:-.02em; }
+  .mode-stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:14px 0; }
+  .mode-stat-card { background:#fff; border:1px solid #e7e7eb; border-radius:12px; padding:12px; }
+  .mode-stat-card h4 { font-size:12px; margin-bottom:9px; }
+  .mode-stat-card p { display:flex; justify-content:space-between; color:#666; font-size:11px; padding:3px 0; }
+  .mode-stat-card b { color:#1d1d1f; font-size:12px; }
+  .gun-perk { border-left:3px solid #b7b7be; padding:10px 13px; margin-top:14px; color:#59595f; background:rgba(255,255,255,.65); border-radius:0 10px 10px 0; line-height:1.65; font-size:12px; }
+  .gun-perk b { display:block; color:#333; font-size:10px; letter-spacing:.08em; margin-bottom:4px; }
+  .gun-visual { min-height:430px; position:relative; display:flex; align-items:center; justify-content:center; background:linear-gradient(145deg,#fff,#ececf0); border-radius:22px; overflow:hidden; padding:40px 58px; }
+  .gun-visual:after { content:""; position:absolute; left:12%; right:12%; bottom:18%; height:1px; background:linear-gradient(90deg,transparent,#d5d5db,transparent); }
+  .gun-visual img { position:relative; z-index:1; width:100%; max-height:450px; object-fit:contain; mix-blend-mode:multiply; }
+  .gun-arrow { position:absolute; z-index:2; top:50%; transform:translateY(-50%); width:38px; height:38px; border:0; border-radius:50%; background:rgba(255,255,255,.9); color:#313136; box-shadow:0 2px 12px rgba(0,0,0,.10); font-size:26px; line-height:1; cursor:pointer; }
+  .gun-arrow:hover { background:#fff; transform:translateY(-50%) scale(1.05); }
+  .gun-arrow.prev { left:14px; }
+  .gun-arrow.next { right:14px; }
+  .gun-visual-foot { position:absolute; z-index:2; bottom:15px; right:22px; color:#999; font-size:10px; letter-spacing:.08em; }
+  .gun-empty { grid-column:1/-1; padding:48px; text-align:center; color:#777; }
 
-  /* BGM 播放条 */
-  #bgm-bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 10px;
-    background: #c0c0c0;
-    border-bottom: 1px solid #808080;
-    flex-shrink: 0;
-    font-size: 0.76rem;
-  }
-  #bgm-bar .bgm-icon { font-size: 0.9rem; }
-  #bgm-toggle {
-    padding: 2px 10px;
-    background: #c0c0c0;
-    border: none;
-    font-size: 0.74rem;
-    cursor: pointer;
-    font-family: inherit;
-    border-top: 2px solid #fff;
-    border-left: 2px solid #fff;
-    border-right: 2px solid #404040;
-    border-bottom: 2px solid #404040;
-  }
-  #bgm-toggle:active {
-    border-top: 2px solid #404040;
-    border-left: 2px solid #404040;
-    border-right: 2px solid #fff;
-    border-bottom: 2px solid #fff;
-  }
-  #bgm-track-name { color: #333; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #bgm-vol { width: 70px; }
+  .weapon-market-view { color:#1d1d1f; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  .market-view-head { display:flex; justify-content:space-between; align-items:end; gap:15px; margin:4px 0 17px; }
+  .market-view-head h3 { font-size:25px; letter-spacing:-.03em; }
+  .market-view-head p { color:#777; font-size:12px; margin-top:5px; }
+  .market-view-head small { color:#888; font-size:11px; }
+  .weapon-market-list { display:flex; flex-direction:column; gap:8px; }
+  .weapon-market-row { display:grid; grid-template-columns:minmax(180px,1.1fr) minmax(220px,1.6fr) minmax(120px,.7fr) minmax(165px,.9fr); gap:15px; align-items:center; background:#f7f7f9; border:1px solid #e7e7eb; border-radius:13px; padding:13px 15px; }
+  .weapon-market-name { font-size:15px; font-weight:650; margin-bottom:5px; }
+  .weapon-market-desc { color:#6c6c72; font-size:12px; line-height:1.5; }
+  .weapon-market-price { font-size:16px; font-weight:700; }
+  .weapon-market-price small { display:block; color:#8b8b91; font-size:10px; font-weight:400; margin-top:5px; }
+  .weapon-stock { font-size:11px; color:#888; margin-top:4px; }
+  .weapon-holding { font-size:11px; color:#777; margin-top:4px; }
+  .weapon-controls { display:flex; gap:5px; align-items:center; justify-content:flex-end; }
+  .weapon-controls .qty-input { width:55px; height:28px; border:1px solid #d2d2d7; border-radius:7px; padding:4px 6px; background:white; color:#222; }
+  .weapon-controls .btn-buy,.weapon-controls .btn-sell { border:0; border-radius:8px; padding:7px 11px; font-size:11px; color:#fff; background:#1d1d1f; }
+  .weapon-controls .btn-sell { background:#707076; }
+  .weapon-controls button:disabled { opacity:.35; cursor:not-allowed; }
+  .locked-label { color:#777; font-weight:700; letter-spacing:.05em; }
 
-  /* 通知栏（状态栏样式） */
-  #notice {
-    padding: 3px 12px;
-    background: #c0c0c0;
-    font-size: 0.78rem;
-    color: #000;
-    flex-shrink: 0;
-    transition: color 0.3s;
-    border-top: 1px solid #fff;
-    border-bottom: 1px solid #808080;
-    min-height: 20px;
-  }
-  #notice.ok    { color: #006400; font-weight: bold; }
-  #notice.err   { color: #aa0000; font-weight: bold; }
-  #notice.event { color: #000080; font-weight: bold; }
+  /* Ammo market */
+  .ammo-shell { color:#1d1d1f; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  .ammo-topline { display:flex; justify-content:space-between; align-items:end; gap:15px; margin:4px 0 18px; }
+  .ammo-topline h2 { font-size:27px; letter-spacing:-.035em; }
+  .ammo-topline p { color:#777; font-size:12px; margin-top:5px; }
+  .ammo-category-note { margin:-6px 0 16px; color:#666; font-size:12px; padding:10px 13px; background:#f3f3f5; border-radius:9px; }
+  .ammo-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; }
+  .ammo-card { background:#f7f7f9; border:1px solid #e7e7eb; border-radius:14px; padding:15px 16px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+  .ammo-card-head { display:flex; justify-content:space-between; gap:10px; align-items:start; }
+  .ammo-family { color:#888; font-size:10px; letter-spacing:.1em; margin-bottom:5px; }
+  .ammo-card h3 { font-size:16px; letter-spacing:-.02em; }
+  .ammo-price { font-size:15px; font-weight:700; white-space:nowrap; text-align:right; }
+  .ammo-price small { display:block; color:#888; font-size:10px; font-weight:400; margin-top:3px; }
+  .ammo-description { color:#626268; font-size:12px; line-height:1.6; min-height:38px; }
+  .ammo-badges { display:flex; gap:6px; flex-wrap:wrap; }
+  .ammo-badge { background:#e9e9ed; color:#55555b; border-radius:6px; padding:5px 7px; font-size:10px; }
+  .ammo-perk { font-size:11px; color:#555; line-height:1.5; }
+  .ammo-card-foot { border-top:1px solid #e7e7eb; padding-top:10px; display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .ammo-stock { color:#888; font-size:10px; line-height:1.5; }
+  .ammo-trade { display:flex; align-items:center; gap:5px; }
+  .ammo-trade .qty-input { width:52px; border:1px solid #d2d2d7; border-radius:7px; background:#fff; color:#222; padding:5px; }
+  .ammo-trade button { border:0; border-radius:8px; color:#fff; background:#1d1d1f; padding:7px 10px; cursor:pointer; font-size:11px; }
+  .ammo-trade .btn-sell { background:#707076; }
+  .ammo-trade button:disabled { opacity:.35; cursor:not-allowed; }
 
-  /* 标签页（文件夹标签样式） */
-  #tabs {
-    display: flex;
-    background: #c0c0c0;
-    flex-shrink: 0;
-    padding: 6px 8px 0 8px;
-    gap: 2px;
+  @media (max-width: 900px) {
+    #app { height:100dvh; }
+    .gun-showcase-grid { grid-template-columns:1fr; }
+    .gun-visual { min-height:300px; order:-1; }
+    .gun-visual img { max-height:330px; }
+    .weapon-market-row { grid-template-columns:1fr 1.4fr; }
+    .weapon-controls { justify-content:flex-start; }
+    .ammo-grid { grid-template-columns:1fr; }
   }
-  .tab-btn {
-    padding: 6px 16px;
-    background: #c0c0c0;
-    border: none;
-    color: #000;
-    cursor: pointer;
-    font-size: 0.8rem;
-    font-family: inherit;
-    border-top: 2px solid #fff;
-    border-left: 2px solid #fff;
-    border-right: 2px solid #404040;
-    position: relative;
-    top: 2px;
+  @media (max-width: 560px) {
+    #tabs { overflow-x:auto; }
+    .tab-btn { white-space:nowrap; padding:6px 11px; }
+    .player-info { font-size:10px; }
+    .armory-shell { padding:14px 12px 22px; }
+    .armory-toolbar { align-items:flex-start; }
+    .armory-segments { width:100%; justify-content:space-between; }
+    .armory-segments button { padding:8px 15px; }
+    .gun-visual { min-height:230px; padding:30px 48px; }
+    .gun-visual img { max-height:240px; }
+    .weapon-market-row { grid-template-columns:1fr; gap:8px; }
+    .weapon-controls { justify-content:flex-start; }
+    .ammo-card-foot { align-items:flex-start; flex-direction:column; }
   }
-  .tab-btn.active {
-    background: #c0c0c0;
-    font-weight: bold;
-    top: 0;
-    border-bottom: 2px solid #c0c0c0;
-    z-index: 2;
-  }
-
-  /* 内容区 */
-  #content {
-    flex: 1;
-    overflow: hidden;
-    background: #c0c0c0;
-    padding: 0 8px 8px 8px;
-  }
-  .tab-panel {
-    display: none;
-    height: 100%;
-    overflow-y: auto;
-    padding: 10px;
-    background: #fff;
-    border-top: 2px solid #404040;
-    border-left: 2px solid #404040;
-    border-right: 2px solid #fff;
-    border-bottom: 2px solid #fff;
-  }
-  .tab-panel.active { display: block; }
-
-  /* 敬请期待面板 */
-  .coming-soon {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    height: 60vh;
-    gap: 10px;
-    color: #555;
-  }
-  .coming-soon .big { font-size: 2.6rem; }
-  .coming-soon h2   { font-size: 1rem; color: #000; font-weight: bold; }
-  .coming-soon p    { font-size: 0.8rem; }
-
-  /* ── 市场表格（经典ListView风格） ── */
-  .market-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.8rem;
-  }
-  .market-table th {
-    background: #c0c0c0;
-    color: #000;
-    padding: 5px 8px;
-    text-align: left;
-    position: sticky;
-    top: 0;
-    font-weight: bold;
-    border-top: 2px solid #fff;
-    border-left: 2px solid #fff;
-    border-right: 2px solid #808080;
-    border-bottom: 2px solid #808080;
-  }
-  .market-table td {
-    padding: 5px 8px;
-    border-bottom: 1px solid #c0c0c0;
-    vertical-align: middle;
-  }
-  .market-table tr:nth-child(even) td { background: #efefef; }
-  .market-table tr:hover td { background: #000080; color: #fff; }
-  .market-table tr:hover .price-up   { color: #ff8080 !important; }
-  .market-table tr:hover .price-down { color: #80ffff !important; }
-
-  .price-cell  { font-weight: bold; color: #000; }
-  .price-up    { color: #aa0000 !important; }
-  .price-down  { color: #006400 !important; }
-  .desc-cell   { color: #555; font-size: 0.75rem; max-width: 220px; }
-  .holding-cell { color: #333; font-size: 0.78rem; }
-
-  /* 操作区 */
-  .trade-cell { display: flex; gap: 4px; align-items: center; }
-  .qty-input {
-    width: 60px;
-    padding: 3px 5px;
-    background: #fff;
-    border: none;
-    color: #000;
-    font-size: 0.78rem;
-    font-family: inherit;
-    border-top: 2px solid #404040;
-    border-left: 2px solid #404040;
-    border-right: 2px solid #fff;
-    border-bottom: 2px solid #fff;
-  }
-  .qty-input:focus { outline: 1px dotted #000; }
-  .btn-buy, .btn-sell {
-    padding: 3px 10px;
-    border: none;
-    font-size: 0.76rem;
-    cursor: pointer;
-    font-weight: bold;
-    font-family: inherit;
-    color: #000;
-    background: #c0c0c0;
-    border-top: 2px solid #fff;
-    border-left: 2px solid #fff;
-    border-right: 2px solid #404040;
-    border-bottom: 2px solid #404040;
-  }
-  .btn-buy:active, .btn-sell:active {
-    border-top: 2px solid #404040;
-    border-left: 2px solid #404040;
-    border-right: 2px solid #fff;
-    border-bottom: 2px solid #fff;
-  }
-  .btn-buy  { color: #006400; }
-  .btn-sell { color: #aa0000; }
-
-  /* 连接状态点 */
-  #conn-dot {
-    display: inline-block;
-    width: 8px; height: 8px;
-    background: #aa0000;
-    margin-right: 4px;
-    border: 1px solid #404040;
-  }
-  #conn-dot.on { background: #00aa00; }
-
-  /* 市场异动弹窗（未使用，保留兼容） */
-  #event-banner { display: none; }
-
-  /* Win95 风格滚动条 */
-  ::-webkit-scrollbar { width: 16px; height: 16px; }
-  ::-webkit-scrollbar-track { background: #dfdfdf; }
-  ::-webkit-scrollbar-thumb {
-    background: #c0c0c0;
-    border-top: 2px solid #fff;
-    border-left: 2px solid #fff;
-    border-right: 2px solid #404040;
-    border-bottom: 2px solid #404040;
-  }
+  ::-webkit-scrollbar { width:16px; height:16px; }
+  ::-webkit-scrollbar-track { background:#dfdfdf; }
+  ::-webkit-scrollbar-thumb { background:#c0c0c0; border-top:2px solid #fff; border-left:2px solid #fff; border-right:2px solid #404040; border-bottom:2px solid #404040; }
 </style>
 </head>
 <body>
-
-<!--
-  BGM 说明：
-  下面这个 <audio> 标签引用的是 static 文件夹里一个叫 bgm.mp3 的文件。
-  出于版权原因，这里不会嵌入任何具体歌曲的音频数据——
-  请把你自己合法拥有的音频文件重命名为 bgm.mp3，放进 static 文件夹即可生效。
--->
 <audio id="bgm-audio" src="bgm.mp3" loop preload="none"></audio>
 
-<!-- 登录界面 -->
 <div id="login-screen">
   <div class="dialog">
-    <div class="dialog-titlebar">
-      <span>登录 - 公证所交易市场</span>
-      <span class="x">✕</span>
-    </div>
+    <div class="dialog-titlebar"><span>登录 - 公证所交易市场</span><span class="x">✕</span></div>
     <div class="dialog-body">
-      <div class="icon">💾</div>
-      <h1>公证所交易市场</h1>
-      <p>请输入你的玩家名以继续</p>
-      <input id="name-input" type="text" placeholder="玩家名" maxlength="16">
-      <br>
+      <div class="icon">💾</div><h1>公证所交易市场</h1><p>请输入你的玩家名以继续</p>
+      <input id="name-input" type="text" placeholder="玩家名" maxlength="16"><br>
       <button onclick="login()">确定</button>
     </div>
   </div>
 </div>
-
-<!-- 市场异动弹窗（保留兼容，当前不使用） -->
 <div id="event-banner"></div>
 
-<!-- 主界面 -->
 <div id="app">
-  <div id="titlebar">
-    <span>📁 公证所交易市场.exe — v1.1</span>
-    <span class="winbtns"><span>_</span><span>□</span><span>✕</span></span>
-  </div>
-
+  <div id="titlebar"><span>📁 公证所交易市场.exe — v1.2</span><span class="winbtns"><span>_</span><span>□</span><span>✕</span></span></div>
   <div id="topbar">
     <span class="title">公证所交易市场</span>
-    <span class="player-info">
-      <span id="conn-dot"></span>
-      <span id="player-name-label"></span>
-      &nbsp;｜&nbsp;
-      持有：<span class="cash" id="cash-label">—</span> 钞
-    </span>
+    <span class="player-info"><span id="conn-dot"></span><span id="player-name-label"></span>&nbsp;｜&nbsp;持有：<span class="cash" id="cash-label">—</span> 钞</span>
   </div>
-
   <div id="bgm-bar">
-    <span class="bgm-icon">🎵</span>
-    <button id="bgm-toggle" onclick="toggleBgm()">播放</button>
-    <span id="bgm-track-name">背景音乐（需自行放入 bgm.mp3）</span>
+    <span>🎵</span><button id="bgm-toggle" onclick="toggleBgm()">播放</button><span id="bgm-track-name">背景音乐（需自行放入 bgm.mp3）</span>
     <input id="bgm-vol" type="range" min="0" max="1" step="0.05" value="0.5" onchange="setBgmVolume(this.value)">
   </div>
-
   <div id="notice">等待市场数据…</div>
-
   <div id="tabs">
-    <button class="tab-btn active" onclick="switchTab('stones')">稀有金属</button>
-    <button class="tab-btn"       onclick="switchTab('rabbits')">缝纫机兔</button>
-    <button class="tab-btn"       onclick="switchTab('guns')">枪械配件</button>
-    <button class="tab-btn"       onclick="switchTab('pets')">狩猎伙伴</button>
+    <button class="tab-btn active" data-tab="stones" onclick="switchTab('stones')">稀有金属</button>
+    <button class="tab-btn" data-tab="rabbits" onclick="switchTab('rabbits')">缝纫机兔</button>
+    <button class="tab-btn" data-tab="guns" onclick="switchTab('guns')">枪械市场</button>
+    <button class="tab-btn" data-tab="ammo" onclick="switchTab('ammo')">弹药市场</button>
+    <button class="tab-btn" data-tab="pets" onclick="switchTab('pets')">狩猎伙伴</button>
   </div>
 
   <div id="content">
-
-    <!-- 稀有金属 -->
     <div class="tab-panel active" id="panel-stones">
-      <table class="market-table">
-        <thead>
-          <tr>
-            <th>材料</th>
-            <th>当前价（钞/kg）</th>
-            <th>持仓（kg）</th>
-            <th>操作</th>
-          </tr>
-        </thead>
-        <tbody id="stones-body"></tbody>
-      </table>
+      <table class="market-table"><thead><tr><th>材料</th><th>当前价（钞/kg）</th><th>持仓（kg）</th><th>操作</th></tr></thead><tbody id="stones-body"></tbody></table>
     </div>
-
-    <!-- 缝纫机兔 -->
     <div class="tab-panel" id="panel-rabbits">
-      <table class="market-table">
-        <thead>
-          <tr>
-            <th>兔子</th>
-            <th>当前价（钞/只）</th>
-            <th>持仓（只）</th>
-            <th>描述</th>
-            <th>操作</th>
-          </tr>
-        </thead>
-        <tbody id="rabbits-body"></tbody>
-      </table>
+      <table class="market-table"><thead><tr><th>兔子</th><th>当前价（钞/只）</th><th>持仓（只）</th><th>描述</th><th>操作</th></tr></thead><tbody id="rabbits-body"></tbody></table>
     </div>
 
-    <!-- 枪械配件 -->
     <div class="tab-panel" id="panel-guns">
-      <div class="coming-soon">
-        <div class="big">🔧</div>
-        <h2>枪械配件</h2>
-        <p>敬请期待</p>
+      <div class="armory-shell">
+        <div class="armory-toolbar">
+          <div class="armory-segments" id="gun-segments">
+            <button class="active" data-gun-category="shotgun" onclick="selectGunCategory('shotgun')">霰弹</button>
+            <button data-gun-category="rifle" onclick="selectGunCategory('rifle')">长枪</button>
+            <button data-gun-category="pistol" onclick="selectGunCategory('pistol')">手枪</button>
+          </div>
+          <div class="armory-mode"><span id="gun-mode-caption">产品展示</span><button id="gun-mode-toggle" onclick="toggleGunView()">进入交易市场 →</button></div>
+        </div>
+
+        <section id="gun-showcase">
+          <div class="armory-heading">
+            <div><div class="armory-eyebrow">GONGZHENGSUO · ARMORY</div><h2 id="gun-section-title">霰弹枪</h2></div>
+            <div class="armory-count" id="gun-counter">—</div>
+          </div>
+          <div class="gun-showcase-grid" id="gun-showcase-content">
+            <div class="gun-copy"><div class="gun-category-label">MARKET COLLECTION</div><h3 id="showcase-gun-name">等待市场数据</h3><p class="gun-description" id="showcase-gun-description">连接市场后显示枪械介绍。</p><div class="spec-grid" id="showcase-gun-specs"></div><div id="showcase-gun-stats"></div><div class="gun-perk" id="showcase-gun-perk" hidden></div></div>
+            <div class="gun-visual">
+              <button class="gun-arrow prev" aria-label="上一把" onclick="stepGun(-1)">‹</button>
+              <img id="showcase-gun-image" alt="枪械展示图">
+              <button class="gun-arrow next" aria-label="下一把" onclick="stepGun(1)">›</button>
+              <div class="gun-visual-foot">OBJECT VIEW · <span id="gun-image-counter">01 / 04</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="gun-market-view" class="weapon-market-view" hidden>
+          <div class="market-view-head"><div><h3 id="gun-market-title">霰弹 · 交易市场</h3><p>市场报价以钞计价；锁定条目保留展示，不可交易。</p></div><small>ARMORY EXCHANGE</small></div>
+          <div class="weapon-market-list" id="gun-market-items"></div>
+        </section>
       </div>
     </div>
 
-    <!-- 狩猎伙伴 -->
-    <div class="tab-panel" id="panel-pets">
-      <div class="coming-soon">
-        <div class="big">🐾</div>
-        <h2>狩猎伙伴</h2>
-        <p>敬请期待</p>
+    <div class="tab-panel" id="panel-ammo">
+      <div class="ammo-shell">
+        <div class="armory-toolbar">
+          <div class="armory-segments" id="ammo-segments">
+            <button class="active" data-ammo-category="shotgun" onclick="selectAmmoCategory('shotgun')">霰弹类</button>
+            <button data-ammo-category="rifle" onclick="selectAmmoCategory('rifle')">步枪弹类</button>
+            <button data-ammo-category="pistol" onclick="selectAmmoCategory('pistol')">手枪弹类</button>
+          </div>
+          <div class="armory-mode"><span>弹药目录</span><span>按文档分类</span></div>
+        </div>
+        <div class="ammo-topline"><div><h2 id="ammo-section-title">霰弹类</h2><p>规格与游戏属性沿用枪弹目录原文。</p></div><small id="ammo-counter"></small></div>
+        <div class="ammo-category-note" id="ammo-category-note" hidden></div>
+        <div class="ammo-grid" id="ammo-items"></div>
       </div>
     </div>
 
+    <div class="tab-panel" id="panel-pets"><div class="coming-soon"><div class="big">🐾</div><h2>狩猎伙伴</h2><p>敬请期待</p></div></div>
   </div>
 </div>
 
 <script>
 let ws = null;
-let playerId   = "";
-let playerData = { cash: 0, stones: {}, rabbits: {} };
-let marketData  = { stones: {}, rabbits: {} };
-let lastPrices  = { stones: {}, rabbits: {} };
+let playerId = "";
+let reconnectTimer = null;
+let playerData = { cash: 0, stones: {}, rabbits: {}, guns: {}, ammo: {} };
+let marketData = { stones: {}, rabbits: {}, guns: { shotgun: [], rifle: [], pistol: [] }, ammo: { shotgun: [], rifle: [], pistol: [] } };
+let lastPrices = { stones: {}, rabbits: {}, guns: {}, ammo: {} };
+let currentGunCategory = "shotgun";
+let currentAmmoCategory = "shotgun";
+let gunView = "showcase";
+let gunIndex = 0;
 
 const RABBIT_DESCS = {
-  "雪怪兔":   "过于夸张的大兔脚。",
-  "圣花兔":   "缝纫机头缠绕着荆棘的兔子。",
-  "三角洲兔": "背上有A字红色标记的网格毛色兔子。",
-  "海豹兔":   "有大胡子和纹身的兔子。",
-  "\"水\"兔": "全身都像泡在低饱和像素中的兔子。",
-  "素子兔":   "全身机械的兔子，能像祈臣一样隐身。",
-  "火锅兔":   "毛色像火锅一般。",
-  "烩面兔":   "毛色长短不均，像白汤中的面条。",
-  "生煎兔":   "太过哈韩，有高丽旗纹身的兔子。",
-  "主任兔":   "脾气暴躁的兔子，爱国之心毋庸置疑。",
-  "花旗兔":   "不要对它说俄语。",
-  "太子兔":   "全身被阴影覆盖，只能看到剪影的神秘兔子。",
-  "千禧年":   "头部有个电子屏，显示hello world。",
-  "法官兔":   "赵志先生。",
-  "清华兔":   "穿着中山装的兔子。",
+  "雪怪兔":"过于夸张的大兔脚。", "圣花兔":"缝纫机头缠绕着荆棘的兔子。", "三角洲兔":"背上有A字红色标记的网格毛色兔子。", "海豹兔":"有大胡子和纹身的兔子。",
+  '"水"兔':"全身都像泡在低饱和像素中的兔子。", "素子兔":"全身机械的兔子，能像祈臣一样隐身。", "火锅兔":"毛色像火锅一般。", "烩面兔":"毛色长短不均，像白汤中的面条。",
+  "生煎兔":"太过哈韩，有高丽旗纹身的兔子。", "主任兔":"脾气暴躁的兔子，爱国之心毋庸置疑。", "花旗兔":"不要对它说俄语。", "太子兔":"全身被阴影覆盖，只能看到剪影的神秘兔子。",
+  "千禧年":"头部有个电子屏，显示hello world。", "法官兔":"赵志先生。", "清华兔":"穿着中山装的兔子。"
 };
+const GUN_CATEGORY_LABELS = { shotgun:"霰弹", rifle:"长枪", pistol:"手枪" };
+const AMMO_CATEGORY_LABELS = { shotgun:"霰弹类", rifle:"步枪弹类", pistol:"手枪弹类" };
 
-// ── 登录 ──
 function login() {
   const name = document.getElementById("name-input").value.trim();
   if (!name) return;
@@ -512,223 +310,278 @@ function login() {
   document.getElementById("player-name-label").textContent = name;
   connectWS();
 }
-document.getElementById("name-input").addEventListener("keydown", e => {
-  if (e.key === "Enter") login();
-});
+document.getElementById("name-input").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
 
-// ── BGM 播放控制 ──
 function toggleBgm() {
   const audio = document.getElementById("bgm-audio");
-  const btn   = document.getElementById("bgm-toggle");
+  const btn = document.getElementById("bgm-toggle");
   if (audio.paused) {
-    audio.play().catch(() => {
-      document.getElementById("bgm-track-name").textContent = "未找到 bgm.mp3，请放入 static 文件夹";
-    });
-    btn.textContent = "暂停";
-  } else {
-    audio.pause();
-    btn.textContent = "播放";
-  }
+    audio.play().then(() => { btn.textContent = "暂停"; }).catch(() => { document.getElementById("bgm-track-name").textContent = "未能播放 bgm.mp3"; });
+  } else { audio.pause(); btn.textContent = "播放"; }
 }
-function setBgmVolume(v) {
-  document.getElementById("bgm-audio").volume = parseFloat(v);
-}
+function setBgmVolume(value) { document.getElementById("bgm-audio").volume = Number(value); }
 
-// ── WebSocket ──
 function connectWS() {
+  if (!playerId) return;
   const proto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${proto}://${location.host}/websocket?playerId=${encodeURIComponent(playerId)}`);
-  ws.onopen  = () => {
+  ws.onopen = () => {
     document.getElementById("conn-dot").classList.add("on");
     document.getElementById("notice").textContent = "市场连接正常";
+    document.getElementById("notice").className = "";
   };
   ws.onclose = () => {
     document.getElementById("conn-dot").classList.remove("on");
     document.getElementById("notice").textContent = "市场连接断开，3 秒后重连…";
-    setTimeout(connectWS, 3000);
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(connectWS, 3000);
   };
-  ws.onerror = () => {
-    document.getElementById("notice").textContent = "市场连接失败，正在重试…";
-  };
-  ws.onmessage = e => {
-    try {
-      handleMsg(JSON.parse(e.data));
-    } catch (err) {
-      console.error("Invalid WebSocket message", e.data, err);
-    }
+  ws.onerror = () => showNotice("市场连接失败，正在重试…", "err");
+  ws.onmessage = event => {
+    try { handleMsg(JSON.parse(event.data)); }
+    catch (error) { console.error("Invalid WebSocket message", event.data, error); }
   };
 }
 
-function handleMsg(msg) {
-  if (msg.type === "market") {
-    lastPrices.stones  = { ...marketData.stones };
+function handleMsg(message) {
+  if (message.type === "market") {
+    lastPrices.stones = { ...marketData.stones };
     lastPrices.rabbits = { ...marketData.rabbits };
-    marketData.stones  = msg.stones;
-    marketData.rabbits = msg.rabbits;
+    for (const group of ["shotgun", "rifle", "pistol"]) {
+      for (const item of marketData.guns[group] || []) lastPrices.guns[item.id] = item.price;
+      for (const item of marketData.ammo[group] || []) lastPrices.ammo[item.id] = item.price;
+    }
+    marketData = { stones: message.stones || {}, rabbits: message.rabbits || {}, guns: message.guns || marketData.guns, ammo: message.ammo || marketData.ammo };
     renderMarket();
-  } else if (msg.type === "player") {
-    playerData = msg.data;
+  } else if (message.type === "player") {
+    playerData = message.data;
     renderPlayer();
-  } else if (msg.type === "trade_ok") {
-    playerData = msg.data;
+  } else if (message.type === "trade_ok") {
+    playerData = message.data;
     renderPlayer();
-    showNotice(msg.msg, "ok");
-  } else if (msg.type === "error") {
-    showNotice(msg.msg, "err");
+    showNotice(message.msg, "ok");
+  } else if (message.type === "error") {
+    showNotice(message.msg, "err");
   }
 }
 
-// ── 通知栏 ──
 let noticeTimer = null;
-function showNotice(text, cls) {
+function showNotice(text, className) {
   const el = document.getElementById("notice");
   el.textContent = text;
-  el.className   = cls;
+  el.className = className || "";
   clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => { el.textContent = ""; el.className = ""; }, 6000);
+  noticeTimer = setTimeout(() => { if (el.className === className) { el.textContent = ""; el.className = ""; } }, 6000);
 }
-
-// ── 玩家信息 ──
 function renderPlayer() {
-  document.getElementById("cash-label").textContent =
-    Math.floor(playerData.cash).toLocaleString();
+  document.getElementById("cash-label").textContent = Math.floor(playerData.cash || 0).toLocaleString();
   renderMarket();
 }
 
-// ── 标签页 ──
 function switchTab(name) {
-  const names = ["stones","rabbits","guns","pets"];
-  document.querySelectorAll(".tab-btn").forEach((b, i) =>
-    b.classList.toggle("active", names[i] === name));
-  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-  document.getElementById("panel-" + name).classList.add("active");
+  document.querySelectorAll(".tab-btn").forEach(button => button.classList.toggle("active", button.dataset.tab === name));
+  document.querySelectorAll(".tab-panel").forEach(panel => panel.classList.remove("active"));
+  document.getElementById(`panel-${name}`).classList.add("active");
+  if (name === "guns") { renderGunShowcase(); renderGunMarket(); }
+  if (name === "ammo") renderAmmoMarket();
+}
+function selectGunCategory(category) {
+  currentGunCategory = category;
+  gunIndex = 0;
+  document.querySelectorAll("[data-gun-category]").forEach(button => button.classList.toggle("active", button.dataset.gunCategory === category));
+  renderGunShowcase();
+  renderGunMarket();
+}
+function toggleGunView() {
+  gunView = gunView === "showcase" ? "market" : "showcase";
+  document.getElementById("gun-showcase").hidden = gunView !== "showcase";
+  document.getElementById("gun-market-view").hidden = gunView !== "market";
+  document.getElementById("gun-mode-caption").textContent = gunView === "showcase" ? "产品展示" : "交易市场";
+  document.getElementById("gun-mode-toggle").textContent = gunView === "showcase" ? "进入交易市场 →" : "← 返回产品展示";
+  if (gunView === "market") renderGunMarket(); else renderGunShowcase();
+}
+function stepGun(direction) {
+  const items = marketData.guns[currentGunCategory] || [];
+  if (!items.length) return;
+  gunIndex = (gunIndex + direction + items.length) % items.length;
+  renderGunShowcase();
 }
 
-// ── 渲染市场 ──
-function renderMarket() { renderStones(); renderRabbits(); }
-
-function priceClass(item, cat) {
-  const cur  = marketData[cat][item];
-  const last = lastPrices[cat][item];
-  if (!last || cur === last) return "";
-  return cur > last ? "price-up" : "price-down";
+function renderGunShowcase() {
+  const items = marketData.guns[currentGunCategory] || [];
+  document.getElementById("gun-section-title").textContent = currentGunCategory === "shotgun" ? "霰弹枪" : GUN_CATEGORY_LABELS[currentGunCategory];
+  if (!items.length) {
+    document.getElementById("gun-counter").textContent = "等待目录数据";
+    document.getElementById("showcase-gun-name").textContent = "等待市场数据";
+    document.getElementById("showcase-gun-description").textContent = "连接市场后显示这一分区的枪械目录。";
+    document.getElementById("showcase-gun-specs").replaceChildren();
+    document.getElementById("showcase-gun-stats").replaceChildren();
+    document.getElementById("showcase-gun-perk").hidden = true;
+    document.getElementById("showcase-gun-image").removeAttribute("src");
+    return;
+  }
+  gunIndex = Math.min(gunIndex, items.length - 1);
+  const gun = items[gunIndex];
+  document.getElementById("gun-counter").textContent = `${String(gunIndex + 1).padStart(2,"0")} / ${String(items.length).padStart(2,"0")}`;
+  document.getElementById("gun-image-counter").textContent = `${String(gunIndex + 1).padStart(2,"0")} / ${String(items.length).padStart(2,"0")}`;
+  document.getElementById("showcase-gun-name").textContent = gun.name;
+  document.getElementById("showcase-gun-description").textContent = gun.description;
+  const image = document.getElementById("showcase-gun-image");
+  image.src = gun.image;
+  image.alt = gun.name;
+  const specs = document.getElementById("showcase-gun-specs");
+  specs.replaceChildren();
+  const specEntries = [
+    ["枪弹", gun.cartridge], [gun.feedLabel || "弹仓", gun.capacity], ["辎重", gun.weight], ["大小", gun.size], ["半自动开关", gun.semi], ["全自动开关", gun.full]
+  ];
+  for (const [label, value] of specEntries) addSpecCard(specs, label, value || "—");
+  const stats = document.getElementById("showcase-gun-stats");
+  stats.replaceChildren();
+  if (gun.modes?.length) {
+    const modeGrid = document.createElement("div"); modeGrid.className = "mode-stats";
+    for (const mode of gun.modes) {
+      const card = document.createElement("div"); card.className = "mode-stat-card";
+      const heading = document.createElement("h4"); heading.textContent = mode.name; card.appendChild(heading);
+      addModeStat(card, "精度", mode.stats.accuracy); addModeStat(card, "操作性", mode.stats.handling); addModeStat(card, "人体工学", mode.stats.ergonomics);
+      modeGrid.appendChild(card);
+    }
+    stats.appendChild(modeGrid);
+  } else {
+    const grid = document.createElement("div"); grid.className = "gun-stats";
+    addStatCard(grid, "精度", gun.stats?.accuracy); addStatCard(grid, "操作性", gun.stats?.handling); addStatCard(grid, "人体工学", gun.stats?.ergonomics);
+    stats.appendChild(grid);
+  }
+  const perk = document.getElementById("showcase-gun-perk");
+  if (gun.perk) { perk.hidden = false; perk.replaceChildren(); const label=document.createElement("b"); label.textContent="PERK"; const text=document.createElement("span"); text.textContent=gun.perk; perk.append(label,text); }
+  else { perk.hidden = true; perk.textContent = ""; }
+}
+function addSpecCard(parent, label, value) {
+  const card = document.createElement("div"); card.className = "spec-card";
+  const term = document.createElement("span"); term.textContent = label;
+  const valueEl = document.createElement("strong"); valueEl.textContent = value;
+  card.append(term, valueEl); parent.appendChild(card);
+}
+function addStatCard(parent, label, value) {
+  const card = document.createElement("div"); card.className = "stat-card";
+  const term = document.createElement("span"); term.textContent = label;
+  const valueEl = document.createElement("strong"); valueEl.textContent = value ?? "—";
+  card.append(term, valueEl); parent.appendChild(card);
+}
+function addModeStat(parent, label, value) {
+  const row = document.createElement("p"); const left=document.createElement("span"); left.textContent=label; const right=document.createElement("b"); right.textContent=value ?? "—"; row.append(left,right); parent.appendChild(row);
 }
 
-// 渲染稀有金属表格。使用 DOM API 而非字符串拼接 HTML，
-// 避免商品名中可能出现的引号等特殊字符破坏标签结构。
-function renderStones() {
-  const tbody = document.getElementById("stones-body");
-  tbody.innerHTML = "";
-  let idx = 0;
-  for (const [name, price] of Object.entries(marketData.stones)) {
-    const holding = (playerData.stones && playerData.stones[name]) || 0;
-    const cls = priceClass(name, "stones");
-    const inputId = `sq-${idx++}`;
-
-    const tr = document.createElement("tr");
-
-    const tdName = document.createElement("td");
-    tdName.textContent = name;
-
-    const tdPrice = document.createElement("td");
-    tdPrice.className = `price-cell ${cls}`;
-    tdPrice.textContent = Math.floor(price).toLocaleString();
-
-    const tdHolding = document.createElement("td");
-    tdHolding.className = "holding-cell";
-    tdHolding.textContent = holding > 0 ? holding.toLocaleString() : "—";
-
-    const tdTrade = document.createElement("td");
-    const wrap = document.createElement("div");
-    wrap.className = "trade-cell";
-
-    const input = document.createElement("input");
-    input.className = "qty-input";
-    input.type = "number";
-    input.min = "0.1";
-    input.step = "0.1";
-    input.value = "1";
-    input.id = inputId;
-
-    const btnBuy = document.createElement("button");
-    btnBuy.className = "btn-buy";
-    btnBuy.textContent = "买";
-    btnBuy.addEventListener("click", () => trade("stones", name, "buy", inputId));
-
-    const btnSell = document.createElement("button");
-    btnSell.className = "btn-sell";
-    btnSell.textContent = "卖";
-    btnSell.addEventListener("click", () => trade("stones", name, "sell", inputId));
-
-    wrap.append(input, btnBuy, btnSell);
-    tdTrade.appendChild(wrap);
-    tr.append(tdName, tdPrice, tdHolding, tdTrade);
-    tbody.appendChild(tr);
+function renderGunMarket() {
+  document.getElementById("gun-market-title").textContent = `${GUN_CATEGORY_LABELS[currentGunCategory]} · 交易市场`;
+  const target = document.getElementById("gun-market-items");
+  target.replaceChildren();
+  const items = marketData.guns[currentGunCategory] || [];
+  if (!items.length) { target.textContent = "正在载入枪械目录…"; return; }
+  for (const gun of items) {
+    const row = document.createElement("article"); row.className = "weapon-market-row";
+    const info = document.createElement("div");
+    const name = document.createElement("div"); name.className = "weapon-market-name"; name.textContent = gun.name;
+    const desc = document.createElement("div"); desc.className = "weapon-market-desc"; desc.textContent = gun.description;
+    info.append(name,desc);
+    const priceBox = document.createElement("div");
+    const price = document.createElement("div"); price.className = `weapon-market-price ${priceClass("guns", gun.id, gun.price)}`;
+    price.textContent = gun.locked ? "🔒" : `${money(gun.price)} 钞 / 支`;
+    const stock = document.createElement("small"); stock.className = "weapon-stock"; stock.textContent = gun.locked ? (gun.lockReason || "暂不可交易") : `市场库存 ${gun.stock} 支`;
+    priceBox.append(price,stock);
+    const holding = document.createElement("div"); holding.className = "weapon-holding"; holding.textContent = `个人持有 ${Number(playerData.guns?.[gun.id] || 0)} 支`;
+    const controls = makeTradeControls("guns", gun.id, 1, Boolean(gun.locked));
+    row.append(info,priceBox,holding,controls); target.appendChild(row);
   }
 }
 
-// 渲染缝纫机兔表格（同样使用 DOM API，修复"水"兔因名称带引号导致交易失效的问题）
-function renderRabbits() {
-  const tbody = document.getElementById("rabbits-body");
-  tbody.innerHTML = "";
-  let idx = 0;
-  for (const [name, price] of Object.entries(marketData.rabbits)) {
-    const holding = (playerData.rabbits && playerData.rabbits[name]) || 0;
-    const cls = priceClass(name, "rabbits");
-    const inputId = `rq-${idx++}`;
-
-    const tr = document.createElement("tr");
-
-    const tdName = document.createElement("td");
-    tdName.textContent = name;
-
-    const tdPrice = document.createElement("td");
-    tdPrice.className = `price-cell ${cls}`;
-    tdPrice.textContent = Math.floor(price).toLocaleString();
-
-    const tdHolding = document.createElement("td");
-    tdHolding.className = "holding-cell";
-    tdHolding.textContent = holding > 0 ? holding : "—";
-
-    const tdDesc = document.createElement("td");
-    tdDesc.className = "desc-cell";
-    tdDesc.textContent = RABBIT_DESCS[name] || "";
-
-    const tdTrade = document.createElement("td");
-    const wrap = document.createElement("div");
-    wrap.className = "trade-cell";
-
-    const input = document.createElement("input");
-    input.className = "qty-input";
-    input.type = "number";
-    input.min = "1";
-    input.step = "1";
-    input.value = "1";
-    input.id = inputId;
-
-    const btnBuy = document.createElement("button");
-    btnBuy.className = "btn-buy";
-    btnBuy.textContent = "买";
-    btnBuy.addEventListener("click", () => trade("rabbits", name, "buy", inputId));
-
-    const btnSell = document.createElement("button");
-    btnSell.className = "btn-sell";
-    btnSell.textContent = "卖";
-    btnSell.addEventListener("click", () => trade("rabbits", name, "sell", inputId));
-
-    wrap.append(input, btnBuy, btnSell);
-    tdTrade.appendChild(wrap);
-    tr.append(tdName, tdPrice, tdHolding, tdDesc, tdTrade);
-    tbody.appendChild(tr);
+function selectAmmoCategory(category) {
+  currentAmmoCategory = category;
+  document.querySelectorAll("[data-ammo-category]").forEach(button => button.classList.toggle("active", button.dataset.ammoCategory === category));
+  renderAmmoMarket();
+}
+function renderAmmoMarket() {
+  const items = marketData.ammo[currentAmmoCategory] || [];
+  document.getElementById("ammo-section-title").textContent = AMMO_CATEGORY_LABELS[currentAmmoCategory];
+  document.getElementById("ammo-counter").textContent = `${items.length} 个条目`;
+  const target = document.getElementById("ammo-items"); target.replaceChildren();
+  const note = currentAmmoCategory === "shotgun" ? "霰弹在三格以内能够造成击退效果。" : "";
+  const noteEl = document.getElementById("ammo-category-note");
+  noteEl.hidden = !note; noteEl.textContent = note;
+  if (!items.length) { target.textContent = "正在载入弹药目录…"; return; }
+  for (const ammo of items) {
+    const card = document.createElement("article"); card.className = "ammo-card";
+    const head = document.createElement("div"); head.className = "ammo-card-head";
+    const titleBox = document.createElement("div");
+    const family = document.createElement("div"); family.className = "ammo-family"; family.textContent = ammo.family || AMMO_CATEGORY_LABELS[currentAmmoCategory];
+    const title = document.createElement("h3"); title.textContent = ammo.name;
+    titleBox.append(family,title);
+    const price = document.createElement("div"); price.className = "ammo-price";
+    price.textContent = ammo.locked ? `🔒 ${money(ammo.price)} 钞` : `${money(ammo.price)} 钞`;
+    const unit = document.createElement("small"); unit.textContent = "每发"; price.appendChild(unit);
+    head.append(titleBox,price);
+    const desc = document.createElement("p"); desc.className = "ammo-description"; desc.textContent = ammo.description;
+    const badges = document.createElement("div"); badges.className = "ammo-badges";
+    if (ammo.damage !== null && ammo.damage !== undefined) addAmmoBadge(badges, `造伤 ${ammo.damage}`);
+    if (ammo.penetration !== null && ammo.penetration !== undefined) addAmmoBadge(badges, `穿甲 ${ammo.penetration}`);
+    const stockLabel = ammo.locked ? (ammo.lockReason || "暂不可交易") : `市场库存 ${Number(ammo.stock).toLocaleString()} 发`;
+    addAmmoBadge(badges, stockLabel);
+    const perk = document.createElement("p"); perk.className = "ammo-perk"; perk.textContent = ammo.perk ? `Perk：${ammo.perk}` : (ammo.sourceNote || "");
+    const foot = document.createElement("div"); foot.className = "ammo-card-foot";
+    const holding = document.createElement("div"); holding.className = "ammo-stock"; holding.textContent = `个人持有 ${Number(playerData.ammo?.[ammo.id] || 0).toLocaleString()} 发`;
+    const controls = makeTradeControls("ammo", ammo.id, 10, Boolean(ammo.locked)); controls.classList.add("ammo-trade");
+    foot.append(holding,controls);
+    card.append(head,desc,badges);
+    if (perk.textContent) card.appendChild(perk);
+    card.appendChild(foot); target.appendChild(card);
   }
 }
+function addAmmoBadge(parent, text) { const badge=document.createElement("span"); badge.className="ammo-badge"; badge.textContent=text; parent.appendChild(badge); }
+function money(value) { return Math.floor(Number(value || 0)).toLocaleString(); }
+function priceClass(category, item, current) {
+  const previous = lastPrices[category]?.[item];
+  if (previous == null || current == null || current === previous) return "";
+  return current > previous ? "price-up" : "price-down";
+}
 
-// ── 发送交易 ──
-function trade(category, item, action, inputId) {
-  const input = document.getElementById(inputId);
-  const qty   = parseFloat(input ? input.value : 1);
-  if (!qty || qty <= 0) { showNotice("请输入有效数量", "err"); return; }
+function makeTradeControls(category, item, defaultQty, locked) {
+  const wrap = document.createElement("div"); wrap.className = "trade-cell";
+  const input = document.createElement("input"); input.className = "qty-input"; input.type = "number"; input.min = "1"; input.step = "1"; input.value = String(defaultQty); input.setAttribute("aria-label", "交易数量");
+  const buy = document.createElement("button"); buy.className = "btn-buy"; buy.textContent = "买入"; buy.disabled = locked; buy.addEventListener("click", () => trade(category,item,"buy",input));
+  const sell = document.createElement("button"); sell.className = "btn-sell"; sell.textContent = "卖出"; sell.disabled = locked; sell.addEventListener("click", () => trade(category,item,"sell",input));
+  wrap.append(input,buy,sell); return wrap;
+}
+function trade(category, item, action, input) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) { showNotice("市场连接尚未建立，请稍候重试。", "err"); return; }
+  const qty = Number(input.value);
+  if (!Number.isFinite(qty) || qty <= 0 || ((category === "guns" || category === "ammo" || category === "rabbits") && !Number.isInteger(qty))) {
+    showNotice("请输入有效的正数数量；枪械、弹药和兔子需使用整数。", "err"); return;
+  }
   ws.send(JSON.stringify({ action, category, item, qty }));
+}
+
+function renderMarket() {
+  renderStones(); renderRabbits(); renderGunShowcase(); renderGunMarket(); renderAmmoMarket();
+}
+function renderStones() {
+  const tbody = document.getElementById("stones-body"); tbody.replaceChildren(); let index=0;
+  for (const [name,price] of Object.entries(marketData.stones || {})) {
+    const tr=document.createElement("tr"); const nameCell=document.createElement("td"); nameCell.textContent=name;
+    const priceCell=document.createElement("td"); priceCell.className=`price-cell ${priceClass("stones",name,price)}`; priceCell.textContent=money(price);
+    const holdingCell=document.createElement("td"); holdingCell.className="holding-cell"; const holding=Number(playerData.stones?.[name] || 0); holdingCell.textContent=holding>0?holding.toLocaleString():"—";
+    const tradeCell=makeTradeControls("stones",name,1,false); const cell=document.createElement("td"); cell.appendChild(tradeCell);
+    tr.append(nameCell,priceCell,holdingCell,cell); tbody.appendChild(tr); index++;
+  }
+}
+function renderRabbits() {
+  const tbody = document.getElementById("rabbits-body"); tbody.replaceChildren();
+  for (const [name,price] of Object.entries(marketData.rabbits || {})) {
+    const tr=document.createElement("tr"); const nameCell=document.createElement("td"); nameCell.textContent=name;
+    const priceCell=document.createElement("td"); priceCell.className=`price-cell ${priceClass("rabbits",name,price)}`; priceCell.textContent=money(price);
+    const holdingCell=document.createElement("td"); holdingCell.className="holding-cell"; const holding=Number(playerData.rabbits?.[name] || 0); holdingCell.textContent=holding>0?holding.toLocaleString():"—";
+    const descCell=document.createElement("td"); descCell.className="desc-cell"; descCell.textContent=RABBIT_DESCS[name] || "";
+    const tradeCell=makeTradeControls("rabbits",name,1,false); const cell=document.createElement("td"); cell.appendChild(tradeCell);
+    tr.append(nameCell,priceCell,holdingCell,descCell,cell); tbody.appendChild(tr);
+  }
 }
 </script>
 </body>

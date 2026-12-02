@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
+import { GUNS, AMMO, allCatalogItems } from "./catalog.js";
 
-const VERSION = "v1.1-cloudflare";
+const VERSION = "v1.2-cloudflare-armory";
 const STARTING_CASH = 100000;
 const DRIFT_INTERVAL_MS = 10_000;
 const MARKET_EVENT_INTERVAL_MS = 2 * 60 * 60 * 1000;
@@ -63,6 +64,10 @@ function randomBetween(min, max) {
   return min + Math.random() * (max - min);
 }
 
+function catalogInventoryKeys(market) {
+  return (market === "guns" ? GUNS : AMMO).map((item) => item.id);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -79,9 +84,6 @@ export default {
 
       const id = env.MARKET.idFromName("global-market");
       const stub = env.MARKET.get(id);
-      // Forward the original WebSocket upgrade request unchanged.
-      // Rebuilding the Request can drop or alter WebSocket upgrade metadata
-      // in some runtimes, which causes the Durable Object to return 426.
       return stub.fetch(request);
     }
 
@@ -101,7 +103,9 @@ export class MarketDurableObject extends DurableObject {
           player_id TEXT PRIMARY KEY,
           cash REAL NOT NULL,
           stones TEXT NOT NULL,
-          rabbits TEXT NOT NULL
+          rabbits TEXT NOT NULL,
+          guns TEXT NOT NULL DEFAULT '{}',
+          ammo TEXT NOT NULL DEFAULT '{}'
         );
 
         CREATE TABLE IF NOT EXISTS market_items (
@@ -111,11 +115,33 @@ export class MarketDurableObject extends DurableObject {
           PRIMARY KEY (category, item)
         );
 
+        CREATE TABLE IF NOT EXISTS catalog_market (
+          market TEXT NOT NULL,
+          item_id TEXT NOT NULL,
+          price REAL,
+          base_price REAL,
+          stock INTEGER NOT NULL,
+          initial_stock INTEGER NOT NULL,
+          locked INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY (market, item_id)
+        );
+
         CREATE TABLE IF NOT EXISTS meta (
           key TEXT PRIMARY KEY,
           value TEXT NOT NULL
         );
       `);
+
+      // Forward-compatible migration for players created by earlier versions.
+      const playerColumns = new Set(
+        this.sql.exec(`PRAGMA table_info(players)`).toArray().map((column) => column.name),
+      );
+      if (!playerColumns.has("guns")) {
+        this.sql.exec(`ALTER TABLE players ADD COLUMN guns TEXT NOT NULL DEFAULT '{}'`);
+      }
+      if (!playerColumns.has("ammo")) {
+        this.sql.exec(`ALTER TABLE players ADD COLUMN ammo TEXT NOT NULL DEFAULT '{}'`);
+      }
 
       const count = this.sql.exec(`SELECT COUNT(*) AS count FROM market_items`).one().count;
       if (Number(count) === 0) {
@@ -127,6 +153,22 @@ export class MarketDurableObject extends DurableObject {
             base,
           );
         }
+      }
+
+      // Insert newly introduced guns and ammunition without resetting existing prices or stock.
+      for (const item of allCatalogItems()) {
+        this.sql.exec(
+          `INSERT OR IGNORE INTO catalog_market
+            (market, item_id, price, base_price, stock, initial_stock, locked)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          item.market,
+          item.id,
+          item.basePrice,
+          item.basePrice,
+          item.stock,
+          item.stock,
+          item.locked ? 1 : 0,
+        );
       }
 
       const lastEvent = this.sql.exec(`SELECT value FROM meta WHERE key = 'last_event'`).toArray();
@@ -160,7 +202,6 @@ export class MarketDurableObject extends DurableObject {
     }
 
     const [client, server] = Object.values(new WebSocketPair());
-
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ playerId });
 
@@ -231,7 +272,7 @@ export class MarketDurableObject extends DurableObject {
   }
 
   getMeta(key) {
-    return this.sql.exec(`SELECT value FROM meta WHERE key = ?`, key).one()?.value ?? null;
+    return this.sql.exec(`SELECT value FROM meta WHERE key = ?`, key).toArray()[0]?.value ?? null;
   }
 
   setMeta(key, value) {
@@ -254,13 +295,40 @@ export class MarketDurableObject extends DurableObject {
       if (row.category === "stones") stones[row.item] = Number(row.price);
       if (row.category === "rabbits") rabbits[row.item] = Number(row.price);
     }
-    return { type: "market", stones, rabbits };
+
+    const catalogRows = this.sql.exec(`SELECT * FROM catalog_market`).toArray();
+    const catalogState = new Map(catalogRows.map((row) => [`${row.market}:${row.item_id}`, row]));
+    const guns = { shotgun: [], rifle: [], pistol: [] };
+    const ammo = { shotgun: [], rifle: [], pistol: [] };
+
+    for (const definition of GUNS) {
+      const row = catalogState.get(`guns:${definition.id}`);
+      if (!row) continue;
+      guns[definition.category].push({
+        ...definition,
+        price: row.price == null ? null : Number(row.price),
+        stock: Number(row.stock),
+        locked: Boolean(row.locked),
+      });
+    }
+    for (const definition of AMMO) {
+      const row = catalogState.get(`ammo:${definition.id}`);
+      if (!row) continue;
+      ammo[definition.category].push({
+        ...definition,
+        price: row.price == null ? null : Number(row.price),
+        stock: Number(row.stock),
+        locked: Boolean(row.locked),
+      });
+    }
+
+    return { type: "market", stones, rabbits, guns, ammo };
   }
 
   getPrice(category, item) {
     return this.sql
       .exec(`SELECT price FROM market_items WHERE category = ? AND item = ?`, category, item)
-      .one()?.price;
+      .toArray()[0]?.price;
   }
 
   setPrice(category, item, price) {
@@ -279,32 +347,35 @@ export class MarketDurableObject extends DurableObject {
   }
 
   loadPlayer(playerId) {
-    // Do not use .one() here: a new player legitimately has no row yet,
-    // and Cloudflare's SQL API throws when .one() returns zero rows.
-    const rows = this.sql
-      .exec(`SELECT cash, stones, rabbits FROM players WHERE player_id = ?`, playerId)
-      .toArray();
-    const row = rows[0];
+    const row = this.sql
+      .exec(`SELECT cash, stones, rabbits, guns, ammo FROM players WHERE player_id = ?`, playerId)
+      .toArray()[0];
     if (!row) return null;
     return {
       cash: Number(row.cash),
       stones: JSON.parse(row.stones),
       rabbits: JSON.parse(row.rabbits),
+      guns: JSON.parse(row.guns || "{}"),
+      ammo: JSON.parse(row.ammo || "{}"),
     };
   }
 
   savePlayer(playerId, player) {
     this.sql.exec(
-      `INSERT INTO players (player_id, cash, stones, rabbits)
-       VALUES (?, ?, ?, ?)
+      `INSERT INTO players (player_id, cash, stones, rabbits, guns, ammo)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(player_id) DO UPDATE SET
          cash=excluded.cash,
          stones=excluded.stones,
-         rabbits=excluded.rabbits`,
+         rabbits=excluded.rabbits,
+         guns=excluded.guns,
+         ammo=excluded.ammo`,
       playerId,
       player.cash,
       JSON.stringify(player.stones),
       JSON.stringify(player.rabbits),
+      JSON.stringify(player.guns),
+      JSON.stringify(player.ammo),
     );
   }
 
@@ -313,16 +384,16 @@ export class MarketDurableObject extends DurableObject {
     if (existing) {
       let changed = false;
       for (const item of Object.keys(STONES_BASE)) {
-        if (!(item in existing.stones)) {
-          existing.stones[item] = 0;
-          changed = true;
-        }
+        if (!(item in existing.stones)) { existing.stones[item] = 0; changed = true; }
       }
       for (const item of Object.keys(RABBITS_BASE)) {
-        if (!(item in existing.rabbits)) {
-          existing.rabbits[item] = 0;
-          changed = true;
-        }
+        if (!(item in existing.rabbits)) { existing.rabbits[item] = 0; changed = true; }
+      }
+      for (const item of catalogInventoryKeys("guns")) {
+        if (!(item in existing.guns)) { existing.guns[item] = 0; changed = true; }
+      }
+      for (const item of catalogInventoryKeys("ammo")) {
+        if (!(item in existing.ammo)) { existing.ammo[item] = 0; changed = true; }
       }
       if (changed) this.savePlayer(playerId, existing);
       return existing;
@@ -332,6 +403,8 @@ export class MarketDurableObject extends DurableObject {
       cash: STARTING_CASH,
       stones: Object.fromEntries(Object.keys(STONES_BASE).map((item) => [item, 0])),
       rabbits: Object.fromEntries(Object.keys(RABBITS_BASE).map((item) => [item, 0])),
+      guns: Object.fromEntries(catalogInventoryKeys("guns").map((item) => [item, 0])),
+      ammo: Object.fromEntries(catalogInventoryKeys("ammo").map((item) => [item, 0])),
     };
     this.savePlayer(playerId, player);
     return player;
@@ -340,21 +413,43 @@ export class MarketDurableObject extends DurableObject {
   applyRandomDrift() {
     for (const { category, item, base } of allItems()) {
       const price = Number(this.getPrice(category, item));
-      const drift = randomDriftNumber();
-      const next = price * (1 + drift);
+      const meanReversion = ((base - price) / base) * 0.003;
+      const next = price * (1 + randomDriftNumber() + meanReversion);
       this.setPrice(category, item, this.clampPrice(next, base));
+    }
+
+    const rows = this.sql.exec(`SELECT market, item_id, price, base_price, stock, initial_stock, locked FROM catalog_market`).toArray();
+    for (const row of rows) {
+      if (row.locked || row.price == null || row.base_price == null) continue;
+      const base = Number(row.base_price);
+      const price = Number(row.price);
+      const meanReversion = ((base - price) / base) * 0.003;
+      const stockRatio = Number(row.initial_stock) > 0 ? Number(row.stock) / Number(row.initial_stock) : 1;
+      const scarcity = Math.max(0, 0.20 - stockRatio) * 0.006;
+      const next = price * (1 + randomDriftNumber() + meanReversion + scarcity);
+      this.setCatalogPrice(row.market, row.item_id, this.clampPrice(next, base));
     }
   }
 
   applyMarketEvent() {
-    const items = allItems();
-    const chosen = items.sort(() => Math.random() - 0.5).slice(0, Math.min(5, items.length));
-    for (const { category, item, base } of chosen) {
+    const legacy = allItems().map((item) => ({ kind: "legacy", ...item }));
+    const catalogue = this.sql.exec(`SELECT market, item_id, price, base_price, locked FROM catalog_market`).toArray()
+      .filter((row) => !row.locked && row.price != null && row.base_price != null)
+      .map((row) => ({ kind: "catalog", ...row }));
+    const candidates = [...legacy, ...catalogue];
+    const chosen = candidates.sort(() => Math.random() - 0.5).slice(0, Math.min(5, candidates.length));
+
+    for (const entry of chosen) {
       const direction = Math.random() < 0.5 ? 1 : -1;
       const magnitude = randomBetween(0.10, 0.40);
-      const price = Number(this.getPrice(category, item));
-      const next = price * (1 + direction * magnitude);
-      this.setPrice(category, item, this.clampPrice(next, base));
+      if (entry.kind === "legacy") {
+        const price = Number(this.getPrice(entry.category, entry.item));
+        this.setPrice(entry.category, entry.item, this.clampPrice(price * (1 + direction * magnitude), entry.base));
+      } else {
+        const base = Number(entry.base_price);
+        const price = Number(entry.price);
+        this.setCatalogPrice(entry.market, entry.item_id, this.clampPrice(price * (1 + direction * magnitude), base));
+      }
     }
   }
 
@@ -370,21 +465,54 @@ export class MarketDurableObject extends DurableObject {
     this.setPrice(category, item, this.clampPrice(current * factor, base));
   }
 
+  getCatalogRow(market, itemId) {
+    return this.sql.exec(
+      `SELECT market, item_id, price, base_price, stock, initial_stock, locked
+       FROM catalog_market WHERE market = ? AND item_id = ?`,
+      market,
+      itemId,
+    ).toArray()[0] ?? null;
+  }
+
+  setCatalogPrice(market, itemId, price) {
+    this.sql.exec(
+      `UPDATE catalog_market SET price = ? WHERE market = ? AND item_id = ?`,
+      price,
+      market,
+      itemId,
+    );
+  }
+
+  applyCatalogPriceImpact(row, qty, isBuy, newStock) {
+    const base = Number(row.base_price);
+    const current = Number(row.price);
+    const initial = Math.max(1, Number(row.initial_stock));
+    const volumeImpact = Math.min(0.02 + (qty / initial) * 0.10, 0.16);
+    const stockRatio = newStock / initial;
+    const scarcityImpact = Math.max(0, 0.20 - stockRatio) * 0.12;
+    const factor = isBuy
+      ? 1 + volumeImpact + scarcityImpact
+      : 1 - volumeImpact - Math.min(Math.max(0, stockRatio - 1) * 0.015, 0.05);
+    this.setCatalogPrice(row.market, row.item_id, this.clampPrice(current * factor, base));
+  }
+
   async handleTrade(ws, playerId, msg, isBuy) {
     const category = msg?.category;
-    const item = msg?.item;
-    let qty = Number(msg?.qty ?? 0);
+    if (category === "guns" || category === "ammo") {
+      this.handleCatalogTrade(ws, playerId, msg, isBuy, category);
+      return;
+    }
 
+    let qty = Number(msg?.qty ?? 0);
+    const item = msg?.item;
     if (!Number.isFinite(qty) || qty <= 0) {
       ws.send(JSON.stringify({ type: "error", msg: "数量必须大于0" }));
       return;
     }
-
     if (category !== "stones" && category !== "rabbits") {
       ws.send(JSON.stringify({ type: "error", msg: "未知品类" }));
       return;
     }
-
     if (category === "rabbits") qty = Math.trunc(qty);
 
     const price = this.getPrice(category, item);
@@ -395,27 +523,22 @@ export class MarketDurableObject extends DurableObject {
     }
 
     const player = this.ensurePlayer(playerId);
-    const holdingKey = category;
     const total = Number(price) * qty;
-
     if (isBuy) {
       if (player.cash < total) {
-        ws.send(JSON.stringify({
-          type: "error",
-          msg: `钞不够，需要 ${total.toFixed(0)} 钞，你只有 ${player.cash.toFixed(0)} 钞`,
-        }));
+        ws.send(JSON.stringify({ type: "error", msg: `钞不够，需要 ${total.toFixed(0)} 钞，你只有 ${player.cash.toFixed(0)} 钞` }));
         return;
       }
       player.cash -= total;
-      player[holdingKey][item] = (player[holdingKey][item] ?? 0) + qty;
+      player[category][item] = (player[category][item] ?? 0) + qty;
     } else {
-      const holding = Number(player[holdingKey][item] ?? 0);
+      const holding = Number(player[category][item] ?? 0);
       if (holding < qty) {
         ws.send(JSON.stringify({ type: "error", msg: `持仓不足，你只有 ${holding}` }));
         return;
       }
       player.cash += total;
-      player[holdingKey][item] = holding - qty;
+      player[category][item] = holding - qty;
     }
 
     this.applyPriceImpact(category, item, qty, isBuy);
@@ -427,7 +550,72 @@ export class MarketDurableObject extends DurableObject {
       msg: `${actionWord} ${item} ×${qty}，成交价 ${Number(price).toFixed(0)} 钞/单位，合计 ${total.toFixed(0)} 钞`,
       data: player,
     }));
+    this.broadcast(JSON.stringify(this.marketSnapshot()));
+  }
 
+  handleCatalogTrade(ws, playerId, msg, isBuy, market) {
+    const itemId = String(msg?.item ?? "");
+    const qtyRaw = Number(msg?.qty ?? 0);
+    const qty = Math.trunc(qtyRaw);
+    if (!Number.isFinite(qtyRaw) || qty <= 0 || qty !== qtyRaw) {
+      ws.send(JSON.stringify({ type: "error", msg: "枪械和弹药数量必须为正整数" }));
+      return;
+    }
+
+    const definition = (market === "guns" ? GUNS : AMMO).find((entry) => entry.id === itemId);
+    const row = this.getCatalogRow(market, itemId);
+    if (!definition || !row) {
+      ws.send(JSON.stringify({ type: "error", msg: "未知商品" }));
+      return;
+    }
+    if (row.locked || row.price == null) {
+      ws.send(JSON.stringify({ type: "error", msg: `🔒 ${definition.name}：${definition.lockReason || "暂不可交易"}` }));
+      return;
+    }
+
+    const price = Number(row.price);
+    const stock = Number(row.stock);
+    if (isBuy && stock < qty) {
+      ws.send(JSON.stringify({ type: "error", msg: `市场库存不足，当前仅余 ${stock} ${market === "guns" ? "支" : "发"}` }));
+      return;
+    }
+
+    const player = this.ensurePlayer(playerId);
+    const total = price * qty;
+    if (isBuy) {
+      if (player.cash < total) {
+        ws.send(JSON.stringify({ type: "error", msg: `钞不够，需要 ${total.toFixed(0)} 钞，你只有 ${player.cash.toFixed(0)} 钞` }));
+        return;
+      }
+      player.cash -= total;
+      player[market][itemId] = (player[market][itemId] ?? 0) + qty;
+    } else {
+      const holding = Number(player[market][itemId] ?? 0);
+      if (holding < qty) {
+        ws.send(JSON.stringify({ type: "error", msg: `持仓不足，你只有 ${holding} ${market === "guns" ? "支" : "发"}` }));
+        return;
+      }
+      player.cash += total;
+      player[market][itemId] = holding - qty;
+    }
+
+    const newStock = isBuy ? stock - qty : stock + qty;
+    this.sql.exec(
+      `UPDATE catalog_market SET stock = ? WHERE market = ? AND item_id = ?`,
+      newStock,
+      market,
+      itemId,
+    );
+    this.applyCatalogPriceImpact(row, qty, isBuy, newStock);
+    this.savePlayer(playerId, player);
+
+    const unit = market === "guns" ? "支" : "发";
+    const actionWord = isBuy ? "买入" : "卖出";
+    ws.send(JSON.stringify({
+      type: "trade_ok",
+      msg: `${actionWord} ${definition.name} ×${qty}，成交价 ${price.toFixed(0)} 钞/${unit}，合计 ${total.toFixed(0)} 钞`,
+      data: player,
+    }));
     this.broadcast(JSON.stringify(this.marketSnapshot()));
   }
 
@@ -443,3 +631,5 @@ export class MarketDurableObject extends DurableObject {
     }
   }
 }
+
+export { VERSION };
