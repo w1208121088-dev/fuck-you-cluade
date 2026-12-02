@@ -1,4 +1,4 @@
-# 公证所交易市场 v1.2 — 枪械与弹药市场版
+# 公证所交易市场 v2 — 枪械与弹药市场版
 
 这是基于现有 Cloudflare Workers + Durable Objects + Durable Object SQLite + Workers Static Assets 项目的增量版本。
 
