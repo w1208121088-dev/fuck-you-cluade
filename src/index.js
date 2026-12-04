@@ -4,7 +4,7 @@ import { GUNS, AMMO, allCatalogItems } from "./catalog.js";
 const VERSION = "v2.1-final-currency-system";
 const SESSION_COOKIE = "gz_session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const PASSWORD_ITERATIONS = 310_000;
+const PASSWORD_ITERATIONS = 100_000; // Cloudflare Workers-compatible baseline; per-account iterations are stored for future upgrades.
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const AUTH_LOCK_MS = 15 * 60 * 1000;
 const STARTING_CASH = 50000;
@@ -359,9 +359,18 @@ export class MarketDurableObject extends DurableObject {
 
   async handleApi(request, url) {
     if (url.pathname === "/api/health" && request.method === "GET") {
-      // Reaching this response confirms that the Worker routed the request into the
-      // initialized Durable Object. No account or market data is exposed.
-      return jsonResponse({ ok: true, service: "gongzhengsuo-market", version: "2.1" });
+      // Safe diagnostic: confirms DO routing and that the password KDF works in this runtime.
+      // It exposes no account, market, binding, or secret data.
+      try {
+        const salt = new Uint8Array(16);
+        crypto.getRandomValues(salt);
+        await derivePassword("health-check", salt, 1000);
+        return jsonResponse({ ok: true, service: "gongzhengsuo-market", version: "2.1", durableObject: true, passwordKdf: "ok" });
+      } catch (error) {
+        const reference = `HL-${Date.now().toString(36).toUpperCase()}`;
+        console.error(`[${reference}] health diagnostic failed`, error?.stack || error);
+        return jsonResponse({ ok: false, service: "gongzhengsuo-market", version: "2.1", durableObject: true, passwordKdf: "failed", reference }, 500);
+      }
     }
 
     if (url.pathname === "/api/me" && request.method === "GET") {
@@ -469,9 +478,17 @@ export class MarketDurableObject extends DurableObject {
       const existing = this.sql.exec(`SELECT account_id FROM accounts WHERE username_norm = ?`, normalized.normalized).toArray()[0];
       if (existing) return jsonResponse({ error: "这个账户名已经被注册，请切换到登录" }, 409);
 
-      stage = "生成密码凭据";
+      stage = "生成随机盐";
       const salt = crypto.getRandomValues(new Uint8Array(16));
-      const passwordHash = await derivePassword(body.password, salt, PASSWORD_ITERATIONS);
+      stage = "导入密码凭据";
+      const passwordKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(body.password), "PBKDF2", false, ["deriveBits"]);
+      stage = "PBKDF2 密钥派生";
+      const passwordBits = await crypto.subtle.deriveBits(
+        { name: "PBKDF2", salt, iterations: PASSWORD_ITERATIONS, hash: "SHA-256" },
+        passwordKey,
+        256,
+      );
+      const passwordHash = new Uint8Array(passwordBits);
       // Legacy player records had no passwords. The first account registration using
       // the same player name adopts that old profile so existing balances/holdings survive.
       stage = "查找旧玩家档案";

@@ -250,7 +250,7 @@
       </div>
       <form id="auth-form">
         <div class="auth-field"><label for="username-input">账户名</label><input id="username-input" name="username" type="text" placeholder="2–16 位汉字、字母或数字（可含空格、_、.、-）" minlength="2" maxlength="16" autocomplete="username" required></div>
-        <div class="auth-field"><label for="password-input">密码</label><input id="password-input" name="password" type="password" placeholder="密码（注册时 5–15 位）" minlength="1" maxlength="128" autocomplete="current-password" required></div>
+        <div class="auth-field"><label for="password-input">密码</label><input id="password-input" name="password" type="password" placeholder="密码（注册时 5–15 位；登录可使用旧密码）" minlength="1" maxlength="128" autocomplete="current-password" required></div>
         <div class="auth-field" id="confirm-password-row" hidden><label for="confirm-password-input">确认密码</label><input id="confirm-password-input" type="password" placeholder="再次输入密码（5–15 位）" minlength="5" maxlength="15" autocomplete="new-password"></div>
         <button type="submit" id="auth-submit">登录</button>
       </form>
@@ -408,7 +408,7 @@ function setAuthMode(mode) {
   confirmInput.maxLength = 15;
   document.getElementById("auth-hint").textContent = authMode === "login"
     ? "登录后可查看账户余额、持仓与交易记录。"
-    : "账户名 2–16 位；密码 5–15 位。首次同名注册会接管旧版玩家档案；请妥善保存密码，目前不提供邮件找回。";
+    : "账户名 2–16 位；新注册密码必须为 5–15 位。首次同名注册会接管旧版玩家档案；请妥善保存密码，目前不提供邮件找回。";
   document.getElementById("auth-message").textContent = "";
   document.getElementById("auth-message").className = "";
 }
