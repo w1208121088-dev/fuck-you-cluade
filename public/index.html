@@ -18,8 +18,17 @@
   #login-screen .icon { font-size:2.2rem; margin-bottom:6px; }
   #login-screen h1 { font-size:1rem; margin-bottom:4px; }
   #login-screen p { color:#222; font-size:.78rem; margin-bottom:14px; }
-  #login-screen input { padding:5px 8px; border:0; background:#fff; color:#000; width:220px; text-align:center; border-top:2px solid #404040; border-left:2px solid #404040; border-right:2px solid #fff; border-bottom:2px solid #fff; margin-bottom:14px; }
-  #login-screen button { padding:6px 28px; background:#c0c0c0; color:#000; border:0; cursor:pointer; border-top:2px solid #fff; border-left:2px solid #fff; border-right:2px solid #404040; border-bottom:2px solid #404040; }
+  #login-screen input { padding:7px 9px; border:0; background:#fff; color:#000; width:100%; text-align:left; border-top:2px solid #404040; border-left:2px solid #404040; border-right:2px solid #fff; border-bottom:2px solid #fff; margin-bottom:10px; }
+  #login-screen button { padding:7px 16px; background:#c0c0c0; color:#000; border:0; cursor:pointer; border-top:2px solid #fff; border-left:2px solid #fff; border-right:2px solid #404040; border-bottom:2px solid #404040; }
+  .auth-mode-switch { display:flex; gap:6px; margin:0 0 14px; }
+  .auth-mode-switch button { flex:1; padding:6px 8px !important; }
+  .auth-mode-switch button.active { font-weight:bold; outline:1px dotted #000; outline-offset:-4px; }
+  .auth-field { text-align:left; margin-bottom:8px; }
+  .auth-field label { display:block; font-size:12px; margin:0 0 4px; }
+  #auth-message { min-height:20px; margin-top:10px; color:#a00000; font-size:12px; line-height:1.4; }
+  #auth-message.ok { color:#006400; }
+  .auth-hint { font-size:11px !important; color:#555 !important; margin:8px 0 0 !important; }
+  .logout-btn { margin-left:8px; padding:3px 8px; background:#c0c0c0; border:0; border-top:1px solid #fff; border-left:1px solid #fff; border-right:1px solid #404040; border-bottom:1px solid #404040; cursor:pointer; font-size:11px; }
 
   #app { display:none; flex-direction:column; height:100vh; background:#c0c0c0; }
   #titlebar { background:linear-gradient(90deg,#000080,#1084d0); color:#fff; font-weight:bold; padding:4px 8px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0; }
@@ -45,6 +54,44 @@
   .coming-soon { display:flex; flex-direction:column; align-items:center; justify-content:center; height:60vh; gap:10px; color:#555; }
   .coming-soon .big { font-size:2.6rem; }
   .coming-soon h2 { font-size:1rem; color:#000; font-weight:bold; }
+
+  /* Account center */
+  .account-shell { color:#1d1d1f; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+  .account-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; padding:8px 4px 18px; border-bottom:1px solid #e5e5e5; }
+  .account-heading h2 { font-size:27px; letter-spacing:-.035em; }
+  .account-heading p { margin-top:5px; color:#777; font-size:12px; }
+  .account-balance { text-align:right; }
+  .account-balance small { display:block; color:#777; font-size:11px; }
+  .account-balance strong { display:block; color:#176b3a; font-size:25px; }
+  .balance-pair { display:flex; gap:18px; align-items:baseline; justify-content:flex-end; flex-wrap:wrap; }
+  .balance-pair strong + strong { color:#1d1d1f; }
+  .account-exchange-card { margin-top:15px; padding:15px; border:1px solid #e7e7eb; border-radius:13px; background:#f7f7f9; }
+  .exchange-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .exchange-heading h3 { font-size:15px; }
+  .exchange-heading p { margin-top:4px; color:#777; font-size:11px; }
+  .exchange-heading button,.exchange-form button { border:0; border-radius:8px; background:#1d1d1f; color:white; padding:9px 13px; cursor:pointer; font-size:12px; }
+  .exchange-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:14px; }
+  .exchange-form { display:flex; flex-direction:column; gap:8px; background:#fff; padding:13px; border:1px solid #e7e7eb; border-radius:10px; }
+  .exchange-form label { font-weight:700; font-size:12px; }
+  .exchange-form input { border:1px solid #d2d2d7; border-radius:7px; padding:9px 10px; background:#fff; color:#222; }
+  .exchange-form p { color:#777; font-size:11px; line-height:1.5; min-height:32px; }
+  .exchange-form button { align-self:flex-start; }
+  .account-columns { display:grid; grid-template-columns:minmax(280px,.85fr) minmax(440px,1.15fr); gap:16px; margin-top:16px; align-items:start; }
+  .account-card { background:#f7f7f9; border:1px solid #e7e7eb; border-radius:13px; padding:15px; min-width:0; }
+  .account-card h3 { font-size:15px; margin-bottom:12px; }
+  .holding-group { padding:10px 0; border-top:1px solid #e5e5e8; }
+  .holding-group:first-of-type { border-top:0; }
+  .holding-group h4 { font-size:12px; color:#666; margin-bottom:7px; }
+  .holding-line { display:flex; justify-content:space-between; gap:12px; padding:4px 0; font-size:12px; }
+  .holding-line span:first-child { color:#444; overflow-wrap:anywhere; }
+  .holding-line strong { white-space:nowrap; }
+  .account-empty { color:#888; font-size:12px; padding:10px 0; }
+  .account-history-wrap { overflow:auto; max-height:560px; }
+  .account-history { width:100%; border-collapse:collapse; font-size:11px; white-space:nowrap; }
+  .account-history th { position:sticky; top:0; background:#e9e9ed; text-align:left; padding:7px 8px; }
+  .account-history td { border-top:1px solid #e5e5e8; padding:7px 8px; }
+  .trade-buy { color:#176b3a; font-weight:700; }
+  .trade-sell { color:#a23a32; font-weight:700; }
 
   /* Legacy markets */
   .market-table { width:100%; border-collapse:collapse; font-size:.8rem; }
@@ -176,6 +223,11 @@
     .gun-visual { min-height:230px; padding:30px 48px; }
     .gun-visual img { max-height:240px; }
     .weapon-market-row { grid-template-columns:1fr; gap:8px; }
+    .account-columns { grid-template-columns:1fr; }
+    .exchange-grid { grid-template-columns:1fr; }
+    .exchange-heading { align-items:flex-start; flex-direction:column; }
+    .account-heading { align-items:flex-start; flex-direction:column; }
+    .account-balance { text-align:left; }
     .weapon-controls { justify-content:flex-start; }
     .ammo-card-foot { align-items:flex-start; flex-direction:column; }
   }
@@ -189,21 +241,31 @@
 
 <div id="login-screen">
   <div class="dialog">
-    <div class="dialog-titlebar"><span>登录 - 公证所交易市场</span><span class="x">✕</span></div>
+    <div class="dialog-titlebar"><span id="auth-title">登录 - 公证所交易市场</span><span class="x">✕</span></div>
     <div class="dialog-body">
-      <div class="icon">💾</div><h1>公证所交易市场</h1><p>请输入你的玩家名以继续</p>
-      <input id="name-input" type="text" placeholder="玩家名" maxlength="16"><br>
-      <button onclick="login()">确定</button>
+      <div class="icon">💾</div><h1>公证所交易市场</h1><p>使用账户名与密码访问你的账户</p>
+      <div class="auth-mode-switch">
+        <button type="button" id="auth-login-mode" class="active" onclick="setAuthMode('login')">登录</button>
+        <button type="button" id="auth-register-mode" onclick="setAuthMode('register')">注册账户</button>
+      </div>
+      <form id="auth-form">
+        <div class="auth-field"><label for="username-input">账户名</label><input id="username-input" name="username" type="text" placeholder="2–16 位汉字、字母或数字（可含空格、_、.、-）" minlength="2" maxlength="16" autocomplete="username" required></div>
+        <div class="auth-field"><label for="password-input">密码</label><input id="password-input" name="password" type="password" placeholder="密码（至少 10 位）" maxlength="128" autocomplete="current-password" required></div>
+        <div class="auth-field" id="confirm-password-row" hidden><label for="confirm-password-input">确认密码</label><input id="confirm-password-input" type="password" placeholder="再次输入密码" maxlength="128" autocomplete="new-password"></div>
+        <button type="submit" id="auth-submit">登录</button>
+      </form>
+      <p class="auth-hint" id="auth-hint">登录后可查看账户余额、持仓与交易记录。</p>
+      <div id="auth-message" role="status" aria-live="polite"></div>
     </div>
   </div>
 </div>
 <div id="event-banner"></div>
 
 <div id="app">
-  <div id="titlebar"><span>📁 公证所交易市场.exe — v1.2</span><span class="winbtns"><span>_</span><span>□</span><span>✕</span></span></div>
+  <div id="titlebar"><span>📁 公证所交易市场.exe — v2.1</span><span class="winbtns"><span>_</span><span>□</span><span>✕</span></span></div>
   <div id="topbar">
     <span class="title">公证所交易市场</span>
-    <span class="player-info"><span id="conn-dot"></span><span id="player-name-label"></span>&nbsp;｜&nbsp;持有：<span class="cash" id="cash-label">—</span> 钞</span>
+    <span class="player-info"><span id="conn-dot"></span><span id="player-name-label"></span>&nbsp;｜&nbsp;余额：<span class="cash" id="cash-label">—</span> 钞 · <span class="cash" id="usd-label">$—</span><button class="logout-btn" onclick="logout()">退出账户</button></span>
   </div>
   <div id="bgm-bar">
     <span>🎵</span><button id="bgm-toggle" onclick="toggleBgm()">播放</button><span id="bgm-track-name">背景音乐（需自行放入 bgm.mp3）</span>
@@ -216,6 +278,7 @@
     <button class="tab-btn" data-tab="guns" onclick="switchTab('guns')">枪械市场</button>
     <button class="tab-btn" data-tab="ammo" onclick="switchTab('ammo')">弹药市场</button>
     <button class="tab-btn" data-tab="pets" onclick="switchTab('pets')">狩猎伙伴</button>
+    <button class="tab-btn" data-tab="account" onclick="switchTab('account')">我的账户</button>
   </div>
 
   <div id="content">
@@ -254,7 +317,7 @@
         </section>
 
         <section id="gun-market-view" class="weapon-market-view" hidden>
-          <div class="market-view-head"><div><h3 id="gun-market-title">霰弹 · 交易市场</h3><p>市场报价以钞计价；锁定条目保留展示，不可交易。</p></div><small>ARMORY EXCHANGE</small></div>
+          <div class="market-view-head"><div><h3 id="gun-market-title">霰弹 · 交易市场</h3><p>价格沿用文档币种：￥以钞结算，＄以美元结算；锁定条目不可交易。</p></div><small>ARMORY EXCHANGE</small></div>
           <div class="weapon-market-list" id="gun-market-items"></div>
         </section>
       </div>
@@ -277,6 +340,26 @@
     </div>
 
     <div class="tab-panel" id="panel-pets"><div class="coming-soon"><div class="big">🐾</div><h2>狩猎伙伴</h2><p>敬请期待</p></div></div>
+
+    <div class="tab-panel" id="panel-account">
+      <div class="account-shell">
+        <div class="account-heading">
+          <div><div class="armory-eyebrow">GONGZHENGSUO · ACCOUNT</div><h2 id="account-username">我的账户</h2><p id="account-created">账户资料加载中…</p></div>
+          <div class="account-balance"><small>账户可用余额</small><div class="balance-pair"><strong id="account-cash">— 钞</strong><strong id="account-dollars">$0.00</strong></div></div>
+        </div>
+        <section class="account-exchange-card">
+          <div class="exchange-heading"><div><h3>货币兑换</h3><p>固定兑换率：1 USD = 7 钞</p></div><button type="button" id="exchange-toggle" onclick="toggleExchangePanel()">打开兑换区域 ↓</button></div>
+          <div id="account-exchange-panel" hidden><div class="exchange-grid">
+            <form class="exchange-form" id="cash-to-usd-form"><label for="cash-to-usd-amount">用钞兑换美元</label><input id="cash-to-usd-amount" type="number" min="0.01" max="10000000" step="0.01" value="100.00" required><p>输入要兑换的美元金额，将按 1 USD = 7 钞扣除钞余额。</p><button type="submit">兑换美元</button></form>
+            <form class="exchange-form" id="usd-to-cash-form"><label for="usd-to-cash-amount">美元兑换钞</label><input id="usd-to-cash-amount" type="number" min="0.01" max="10000000" step="0.01" value="10.00" required><p>输入要兑换的美元金额，按固定汇率获得对应钞。</p><button type="submit">兑换钞</button></form>
+          </div></div>
+        </section>
+        <div class="account-columns">
+          <section class="account-card"><h3>资产持有</h3><div id="account-holdings"><div class="account-empty">等待账户数据…</div></div></section>
+          <section class="account-card"><h3>交易记录 <small id="account-trade-count" style="color:#888;font-weight:400">最近 100 笔</small></h3><div class="account-history-wrap"><table class="account-history"><thead><tr><th>时间</th><th>市场</th><th>商品</th><th>方向</th><th>数量</th><th>成交单价</th><th>合计</th><th>成交后余额</th></tr></thead><tbody id="account-trades"><tr><td colspan="8" class="account-empty">暂无交易记录</td></tr></tbody></table></div></section>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -284,7 +367,7 @@
 let ws = null;
 let playerId = "";
 let reconnectTimer = null;
-let playerData = { cash: 0, stones: {}, rabbits: {}, guns: {}, ammo: {} };
+let playerData = { cash: 0, dollars: 0, stones: {}, rabbits: {}, guns: {}, ammo: {} };
 let marketData = { stones: {}, rabbits: {}, guns: { shotgun: [], rifle: [], pistol: [] }, ammo: { shotgun: [], rifle: [], pistol: [] } };
 let lastPrices = { stones: {}, rabbits: {}, guns: {}, ammo: {} };
 let currentGunCategory = "shotgun";
@@ -301,16 +384,141 @@ const RABBIT_DESCS = {
 const GUN_CATEGORY_LABELS = { shotgun:"霰弹", rifle:"长枪", pistol:"手枪" };
 const AMMO_CATEGORY_LABELS = { shotgun:"霰弹类", rifle:"步枪弹类", pistol:"手枪弹类" };
 
-function login() {
-  const name = document.getElementById("name-input").value.trim();
-  if (!name) return;
-  playerId = name;
+let authMode = "login";
+let accountData = null;
+let accountTrades = [];
+let loggingOut = false;
+
+function setAuthMode(mode) {
+  authMode = mode === "register" ? "register" : "login";
+  document.getElementById("auth-login-mode").classList.toggle("active", authMode === "login");
+  document.getElementById("auth-register-mode").classList.toggle("active", authMode === "register");
+  document.getElementById("auth-title").textContent = authMode === "login" ? "登录 - 公证所交易市场" : "注册 - 公证所交易市场";
+  document.getElementById("auth-submit").textContent = authMode === "login" ? "登录" : "创建账户";
+  document.getElementById("confirm-password-row").hidden = authMode !== "register";
+  document.getElementById("password-input").autocomplete = authMode === "login" ? "current-password" : "new-password";
+  document.getElementById("auth-hint").textContent = authMode === "login"
+    ? "登录后可查看账户余额、持仓与交易记录。"
+    : "账户名 2–16 位；密码至少 10 位。首次同名注册会接管旧版玩家档案；请妥善保存密码，目前不提供邮件找回。";
+  document.getElementById("auth-message").textContent = "";
+  document.getElementById("auth-message").className = "";
+}
+
+async function submitAuth() {
+  const username = document.getElementById("username-input").value.trim();
+  const password = document.getElementById("password-input").value;
+  const confirm = document.getElementById("confirm-password-input").value;
+  const message = document.getElementById("auth-message");
+  const submit = document.getElementById("auth-submit");
+  if (authMode === "register" && password !== confirm) {
+    message.textContent = "两次输入的密码不一致。"; message.className = ""; return;
+  }
+  submit.disabled = true;
+  message.textContent = authMode === "login" ? "正在验证账户…" : "正在创建账户…";
+  message.className = "";
+  try {
+    const response = await fetch(`/api/${authMode}`, {
+      method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `请求失败（${response.status}）`);
+    document.getElementById("password-input").value = "";
+    document.getElementById("confirm-password-input").value = "";
+    loggingOut = false;
+    enterApp(data.account);
+  } catch (error) {
+    message.textContent = error.message || "操作失败，请重试。";
+    message.className = "";
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+document.getElementById("auth-form").addEventListener("submit", event => {
+  event.preventDefault();
+  submitAuth();
+});
+
+document.getElementById("cash-to-usd-form").addEventListener("submit", event => {
+  event.preventDefault();
+  exchangeCurrency("cash_to_usd", document.getElementById("cash-to-usd-amount").value);
+});
+document.getElementById("usd-to-cash-form").addEventListener("submit", event => {
+  event.preventDefault();
+  exchangeCurrency("usd_to_cash", document.getElementById("usd-to-cash-amount").value);
+});
+
+function toggleExchangePanel() {
+  const panel = document.getElementById("account-exchange-panel");
+  panel.hidden = !panel.hidden;
+  document.getElementById("exchange-toggle").textContent = panel.hidden ? "打开兑换区域 ↓" : "收起兑换区域 ↑";
+}
+
+async function exchangeCurrency(direction, amount) {
+  const numericAmount = Number(amount);
+  if (!Number.isFinite(numericAmount) || numericAmount < 0.01 || Math.abs(Math.round(numericAmount * 100) / 100 - numericAmount) > 0.0000001) {
+    showNotice("请输入有效金额，最多保留两位小数。", "err"); return;
+  }
+  try {
+    const response = await fetch("/api/exchange", { method:"POST", credentials:"same-origin", cache:"no-store", headers:{"content-type":"application/json"}, body:JSON.stringify({direction, amount:numericAmount}) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `兑换失败（${response.status}）`);
+    playerData = data.player || playerData; accountTrades = data.trades || accountTrades;
+    renderPlayer(); showNotice(data.message || "兑换成功。", "ok");
+  } catch (error) { showNotice(error.message || "兑换失败，请重试。", "err"); }
+}
+
+function enterApp(account) {
+  accountData = account || accountData;
+  playerId = accountData?.username || "账户";
   document.getElementById("login-screen").style.display = "none";
   document.getElementById("app").style.display = "flex";
-  document.getElementById("player-name-label").textContent = name;
+  document.getElementById("player-name-label").textContent = playerId;
   connectWS();
 }
-document.getElementById("name-input").addEventListener("keydown", e => { if (e.key === "Enter") login(); });
+
+async function restoreSession() {
+  try {
+    const response = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
+    if (!response.ok) return;
+    const data = await response.json();
+    playerData = data.player || playerData;
+    accountData = data.account || null;
+    accountTrades = data.trades || [];
+    enterApp(accountData);
+    renderPlayer();
+    renderAccount();
+  } catch (error) {
+    console.warn("Session restoration failed", error);
+  }
+}
+
+async function logout() {
+  loggingOut = true;
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  if (ws) { try { ws.close(1000, "Logout"); } catch {} ws = null; }
+  try { await fetch("/api/logout", { method: "POST", credentials: "same-origin" }); } catch (error) { console.warn("Logout request failed", error); }
+  playerId = ""; accountData = null; accountTrades = [];
+  playerData = { cash: 0, dollars: 0, stones: {}, rabbits: {}, guns: {}, ammo: {} };
+  document.getElementById("app").style.display = "none";
+  document.getElementById("login-screen").style.display = "flex";
+  document.getElementById("username-input").value = "";
+  document.getElementById("password-input").value = "";
+  document.getElementById("confirm-password-input").value = "";
+  setAuthMode("login");
+}
+
+function showLoginExpired() {
+  loggingOut = true;
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  playerId = ""; accountData = null;
+  document.getElementById("app").style.display = "none";
+  document.getElementById("login-screen").style.display = "flex";
+  const message = document.getElementById("auth-message");
+  message.textContent = "登录状态已失效，请重新登录。";
+}
 
 function toggleBgm() {
   const audio = document.getElementById("bgm-audio");
@@ -324,16 +532,22 @@ function setBgmVolume(value) { document.getElementById("bgm-audio").volume = Num
 function connectWS() {
   if (!playerId) return;
   const proto = location.protocol === "https:" ? "wss" : "ws";
-  ws = new WebSocket(`${proto}://${location.host}/websocket?playerId=${encodeURIComponent(playerId)}`);
+  ws = new WebSocket(`${proto}://${location.host}/websocket`);
   ws.onopen = () => {
     document.getElementById("conn-dot").classList.add("on");
     document.getElementById("notice").textContent = "市场连接正常";
     document.getElementById("notice").className = "";
   };
-  ws.onclose = () => {
+  ws.onclose = async () => {
     document.getElementById("conn-dot").classList.remove("on");
-    document.getElementById("notice").textContent = "市场连接断开，3 秒后重连…";
+    if (loggingOut) return;
+    document.getElementById("notice").textContent = "市场连接断开，正在检查登录状态…";
+    try {
+      const response = await fetch("/api/me", { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) { showLoginExpired(); return; }
+    } catch { /* network interruption: retry below */ }
     if (reconnectTimer) clearTimeout(reconnectTimer);
+    document.getElementById("notice").textContent = "市场连接断开，3 秒后重连…";
     reconnectTimer = setTimeout(connectWS, 3000);
   };
   ws.onerror = () => showNotice("市场连接失败，正在重试…", "err");
@@ -360,6 +574,10 @@ function handleMsg(message) {
     playerData = message.data;
     renderPlayer();
     showNotice(message.msg, "ok");
+  } else if (message.type === "account_snapshot") {
+    accountData = message.account || accountData;
+    accountTrades = message.trades || [];
+    renderAccount();
   } else if (message.type === "error") {
     showNotice(message.msg, "err");
   }
@@ -374,8 +592,10 @@ function showNotice(text, className) {
   noticeTimer = setTimeout(() => { if (el.className === className) { el.textContent = ""; el.className = ""; } }, 6000);
 }
 function renderPlayer() {
-  document.getElementById("cash-label").textContent = Math.floor(playerData.cash || 0).toLocaleString();
+  document.getElementById("cash-label").textContent = preciseMoney(playerData.cash || 0);
+  document.getElementById("usd-label").textContent = `$${preciseMoney(playerData.dollars || 0)}`;
   renderMarket();
+  renderAccount();
 }
 
 function switchTab(name) {
@@ -384,6 +604,7 @@ function switchTab(name) {
   document.getElementById(`panel-${name}`).classList.add("active");
   if (name === "guns") { renderGunShowcase(); renderGunMarket(); }
   if (name === "ammo") renderAmmoMarket();
+  if (name === "account") renderAccount();
 }
 function selectGunCategory(category) {
   currentGunCategory = category;
@@ -485,7 +706,7 @@ function renderGunMarket() {
     info.append(name,desc);
     const priceBox = document.createElement("div");
     const price = document.createElement("div"); price.className = `weapon-market-price ${priceClass("guns", gun.id, gun.price)}`;
-    price.textContent = gun.locked ? "🔒" : `${money(gun.price)} 钞 / 支`;
+    price.textContent = gun.locked ? "🔒" : `${currencyText(gun.price, gun.currency)} / 支`;
     const stock = document.createElement("small"); stock.className = "weapon-stock"; stock.textContent = gun.locked ? (gun.lockReason || "暂不可交易") : `市场库存 ${gun.stock} 支`;
     priceBox.append(price,stock);
     const holding = document.createElement("div"); holding.className = "weapon-holding"; holding.textContent = `个人持有 ${Number(playerData.guns?.[gun.id] || 0)} 支`;
@@ -516,7 +737,7 @@ function renderAmmoMarket() {
     const title = document.createElement("h3"); title.textContent = ammo.name;
     titleBox.append(family,title);
     const price = document.createElement("div"); price.className = "ammo-price";
-    price.textContent = ammo.locked ? `🔒 ${money(ammo.price)} 钞` : `${money(ammo.price)} 钞`;
+    price.textContent = ammo.locked ? "🔒" : currencyText(ammo.price, ammo.currency);
     const unit = document.createElement("small"); unit.textContent = "每发"; price.appendChild(unit);
     head.append(titleBox,price);
     const desc = document.createElement("p"); desc.className = "ammo-description"; desc.textContent = ammo.description;
@@ -537,6 +758,8 @@ function renderAmmoMarket() {
 }
 function addAmmoBadge(parent, text) { const badge=document.createElement("span"); badge.className="ammo-badge"; badge.textContent=text; parent.appendChild(badge); }
 function money(value) { return Math.floor(Number(value || 0)).toLocaleString(); }
+function preciseMoney(value) { return Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+function currencyText(value, currency) { return currency === "USD" ? `$${preciseMoney(value)}` : `${preciseMoney(value)} 钞`; }
 function priceClass(category, item, current) {
   const previous = lastPrices[category]?.[item];
   if (previous == null || current == null || current === previous) return "";
@@ -557,6 +780,69 @@ function trade(category, item, action, input) {
     showNotice("请输入有效的正数数量；枪械、弹药和兔子需使用整数。", "err"); return;
   }
   ws.send(JSON.stringify({ action, category, item, qty }));
+}
+
+function renderAccount() {
+  if (!document.getElementById("account-username")) return;
+  document.getElementById("account-username").textContent = accountData?.username || playerId || "我的账户";
+  document.getElementById("account-created").textContent = accountData?.createdAt
+    ? `注册时间：${new Date(accountData.createdAt).toLocaleString()}`
+    : "账户资料加载中…";
+  document.getElementById("account-cash").textContent = `${preciseMoney(playerData.cash)} 钞`;
+  document.getElementById("account-dollars").textContent = `$${preciseMoney(playerData.dollars || 0)}`;
+
+  const groups = [
+    { key: "stones", label: "稀有金属", unit: "kg" },
+    { key: "rabbits", label: "缝纫机兔", unit: "只" },
+    { key: "guns", label: "枪械", unit: "支" },
+    { key: "ammo", label: "弹药", unit: "发" },
+  ];
+  const holdingsRoot = document.getElementById("account-holdings");
+  holdingsRoot.replaceChildren();
+  let totalHoldings = 0;
+  for (const group of groups) {
+    const values = Object.entries(playerData[group.key] || {}).filter(([, quantity]) => Number(quantity) > 0);
+    totalHoldings += values.length;
+    const section = document.createElement("section"); section.className = "holding-group";
+    const heading = document.createElement("h4"); heading.textContent = `${group.label} · ${values.length} 项`;
+    section.appendChild(heading);
+    if (!values.length) {
+      const empty = document.createElement("div"); empty.className = "account-empty"; empty.textContent = "暂无持有"; section.appendChild(empty);
+    } else {
+      for (const [item, quantity] of values) {
+        const line = document.createElement("div"); line.className = "holding-line";
+        const name = document.createElement("span"); name.textContent = item;
+        const amount = document.createElement("strong"); amount.textContent = `${Number(quantity).toLocaleString()} ${group.unit}`;
+        line.append(name, amount); section.appendChild(line);
+      }
+    }
+    holdingsRoot.appendChild(section);
+  }
+  if (!totalHoldings) {
+    const note = document.createElement("div"); note.className = "account-empty"; note.textContent = "账户当前没有商品持仓。";
+    holdingsRoot.prepend(note);
+  }
+
+  const tradesRoot = document.getElementById("account-trades");
+  tradesRoot.replaceChildren();
+  document.getElementById("account-trade-count").textContent = `最近 ${accountTrades.length} 笔`;
+  const categoryNames = { stones: "稀有金属", rabbits: "缝纫机兔", guns: "枪械", ammo: "弹药", exchange: "货币兑换" };
+  const units = { stones: "kg", rabbits: "只", guns: "支", ammo: "发", exchange: "USD" };
+  if (!accountTrades.length) {
+    const row = document.createElement("tr"); const cell = document.createElement("td"); cell.colSpan = 8; cell.className = "account-empty"; cell.textContent = "暂无交易记录"; row.appendChild(cell); tradesRoot.appendChild(row); return;
+  }
+  for (const trade of accountTrades) {
+    const row = document.createElement("tr");
+    const date = document.createElement("td"); date.textContent = new Date(trade.createdAt).toLocaleString();
+    const category = document.createElement("td"); category.textContent = categoryNames[trade.category] || trade.category;
+    const item = document.createElement("td"); item.textContent = trade.itemName;
+    const side = document.createElement("td"); side.className = trade.side === "buy" ? "trade-buy" : trade.side === "sell" ? "trade-sell" : ""; side.textContent = trade.side === "buy" ? "买入" : trade.side === "sell" ? "卖出" : "兑换";
+    const qty = document.createElement("td"); qty.textContent = `${Number(trade.quantity).toLocaleString()} ${units[trade.category] || ""}`;
+    const unitPrice = document.createElement("td"); unitPrice.textContent = currencyText(trade.unitPrice, trade.currency);
+    const total = document.createElement("td"); total.textContent = currencyText(trade.total, trade.currency);
+    const balance = document.createElement("td"); balance.textContent = `${currencyText(trade.cashAfter, "CASH")} / ${currencyText(trade.dollarsAfter, "USD")}`;
+    row.append(date, category, item, side, qty, unitPrice, total, balance); tradesRoot.appendChild(row);
+  }
 }
 
 function renderMarket() {
@@ -583,6 +869,8 @@ function renderRabbits() {
     tr.append(nameCell,priceCell,holdingCell,descCell,cell); tbody.appendChild(tr);
   }
 }
+
+restoreSession();
 </script>
 </body>
 </html>

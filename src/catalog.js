@@ -1,5 +1,5 @@
-// Canonical catalogue transcribed from the user's Gun(3).docx.
-// Prices are normalized to in-game currency (钞): 1 ￥ = 1 钞; 1 USD = 3 钞.
+// Canonical catalogue transcribed from the user's Gun(4).docx.
+// Prices retain their document currency: ￥ is settled in 钞; ＄ is settled in USD.
 // Firearm and ammunition statistics are in-world game attributes, not real-world guidance.
 
 export const GUN_CATEGORIES = [
@@ -66,7 +66,7 @@ export const GUNS = [
   {
     id: "noveske-nightcap", category: "rifle", name: "Noveske Nightcap", image: "/guns/noveske-nightcap.png",
     description: "消音短步枪，复古的外观令你不禁想说：“早安，越南！”",
-    sourcePrice: "2000＄", basePrice: 6000, stock: 1,
+    sourcePrice: "2000＄", basePrice: 2000, stock: 1,
     cartridge: "7.62×35mm（.300 BLK）", feedLabel: "弹匣", capacity: "20发", weight: "2", size: "2×2格",
     semi: "是", full: "是", stats: { accuracy: "+2", handling: "-2", ergonomics: "+1" },
   },
@@ -93,13 +93,13 @@ export const GUNS = [
     description: "骑士军械公司重做了 AR15 步枪的导气和闭锁，使 L403A1 达到了巅峰性能。上膛时能够听到如抽剑出鞘的脆响。",
     sourcePrice: "市场暂无", basePrice: null, stock: 0, locked: true, lockReason: "市场暂无",
     cartridge: "6.8×39mm（.277 Wolverine）", feedLabel: "弹仓", capacity: "30发", weight: "3", size: "3×2格",
-    semi: "是", full: "是", stats: { accuracy: "—", handling: "—", ergonomics: "—" },
+    semi: "是", full: "是", stats: { accuracy: "5", handling: "0", ergonomics: "-2" },
     perk: "如同骑士征收十一税。你可以在战斗中剥夺自己除冷静以外的属性，调至整造伤骰。被剥夺的属性点无法在本次战斗中恢复。该增益只会持续一轮。",
   },
   {
     id: "cloak-industries-mfr56", category: "rifle", name: "Cloak Industries MFR56", image: "/guns/cloak-industries-mfr56.png",
     description: "方便、火力、机动性，我不能三个都要吗？",
-    sourcePrice: "2500＄", basePrice: 7500, stock: 1,
+    sourcePrice: "2500＄", basePrice: 2500, stock: 1,
     cartridge: "5.56×45mm", feedLabel: "弹匣/弹链/弹箱", capacity: "30 / 50 / 100", weight: "4", size: "4×3格",
     semi: "是", full: "是", stats: { accuracy: "+1", handling: "-6", ergonomics: "-1" },
   },
@@ -146,7 +146,7 @@ export const GUNS = [
     description: "志愿军特工曾在对越自卫反击战中使用的手枪。请注意：它完全静音。",
     sourcePrice: "700￥", basePrice: 700, stock: 12,
     cartridge: "7.62×17mm", feedLabel: "弹匣", capacity: "9发", weight: "2", size: "1×1格，可放置快拔",
-    semi: "是", full: "否", stats: { accuracy: "-1", handling: "0", ergonomics: "—" },
+    semi: "是", full: "否", stats: { accuracy: "-1", handling: "0", ergonomics: "-4" },
     perk: "开火不会增加可见度。",
   },
   {
@@ -167,7 +167,7 @@ export const GUNS = [
   {
     id: "super-v", category: "pistol", name: "Super V", image: "/guns/super-v.png",
     description: "这是把维克托？不对，这是把新枪？不对...",
-    sourcePrice: "1600＄", basePrice: 4800, stock: 2,
+    sourcePrice: "1600＄", basePrice: 1600, stock: 2,
     cartridge: "11.43×23mm（.45ACP）", feedLabel: "弹匣", capacity: "33发", weight: "2", size: "2×1格，不可放置快拔",
     semi: "是", full: "是", stats: { accuracy: "-2", handling: "-3", ergonomics: "-2" },
   },
@@ -202,32 +202,37 @@ export const AMMO = [
   { id: "9x39-7n8", category: "rifle", family: "9×39mm", name: "9×39mm（7N8）", description: "孟什维克当局在大清洗时期制作的特殊弹药，大弹头自带的亚音速效果能够减轻声音。", damage: "+1", penetration: "2", perk: "消音", sourcePrice: "300￥/1", basePrice: 300, stock: 140, unit: "发" },
   { id: "9x39-7n9", category: "rifle", family: "9×39mm", name: "9×39mm（7N9）", description: "在 7N8 的基础上迭代的狙击特化弹，研发时就将一击毙命敌方士兵作为目的。", damage: "+3", penetration: "2", perk: "消音", sourcePrice: "1000￥/1", basePrice: 1000, stock: 50, unit: "发" },
   { id: "9x39-7n12", category: "rifle", family: "9×39mm", name: "9×39mm（7N12）", description: "使用钨芯弹头，加强了穿甲效果。", damage: null, penetration: "3", perk: "", sourcePrice: "1000￥/1", basePrice: 1000, stock: 45, unit: "发" },
-  { id: "300blk-super", category: "rifle", family: ".300 BLK", name: ".300blk（Supersonic）", description: "来源于民间弹药，成为北约特种部队最爱使用的重弹。", damage: "+1", penetration: "1", perk: "", sourcePrice: "25＄/1", basePrice: 75, stock: 600, unit: "发" },
-  { id: "300blk-sub", category: "rifle", family: ".300 BLK", name: ".300blk（Subsonic）", description: "夜间作战的好伙伴。", damage: null, penetration: "1", perk: "消音", sourcePrice: "25＄/1", basePrice: 75, stock: 400, unit: "发" },
+  { id: "300blk-super", category: "rifle", family: ".300 BLK", name: ".300blk（Supersonic）", description: "来源于民间弹药，成为北约特种部队最爱使用的重弹。", damage: "+1", penetration: "1", perk: "", sourcePrice: "25＄/1", basePrice: 25, stock: 600, unit: "发" },
+  { id: "300blk-sub", category: "rifle", family: ".300 BLK", name: ".300blk（Subsonic）", description: "夜间作战的好伙伴。", damage: null, penetration: "1", perk: "消音", sourcePrice: "25＄/1", basePrice: 25, stock: 400, unit: "发" },
   { id: "762x51-m80", category: "rifle", family: "7.62×51mm", name: "7.62×51mm（M80）", description: "北约的大口径弹药。", damage: "+2", penetration: "3", perk: "", sourcePrice: "200￥/1", basePrice: 200, stock: 180, unit: "发" },
   { id: "762x51-m993", category: "rifle", family: "7.62×51mm", name: "7.62×51mm（M993）", description: "对 M80 进行了穿甲特化的升级型号。", damage: "+1", penetration: "4", perk: "", sourcePrice: "200￥/1", basePrice: 200, stock: 100, unit: "发" },
   { id: "58x42-dbp10", category: "rifle", family: "5.8×42mm", name: "5.8×42mm（DBP10）", description: "1979 年，5.8×42mm 被最终确定为小口径步枪弹的方案。", damage: null, penetration: "2", perk: "", sourcePrice: "30￥/1", basePrice: 30, stock: 900, unit: "发" },
   { id: "58x42-dvc12", category: "rifle", family: "5.8×42mm", name: "5.8×42mm（DVC12）", description: "DVC12 的使命非常纯粹：作为“金币弹”，专门用于对付重防护目标。", damage: null, penetration: "3", perk: "", sourcePrice: "100￥/1a", sourceNote: "原文价格单位写作“100￥/1a”，市场按每发计价。", basePrice: 100, stock: 240, unit: "发" },
-  { id: "277-wolverine-fmj", category: "rifle", family: ".277 Wolverine", name: ".277 Wolverine（FMJ）", description: "一款民间研发的枪弹，使用 5.56 的弹壳缩颈装入 6.8 SPC 的弹头，其设计初衷是融合 5.56 NATO、6.8 SPC、7.62×39mm 三者的优点。", damage: "+1", penetration: "2", perk: "可复装", sourcePrice: "100＄/1", basePrice: 300, stock: 260, unit: "发" },
-  { id: "277-wolverine-silver", category: "rifle", family: ".277 Wolverine", name: ".277 Wolverine（Silver）", description: "钛合金弹壳加上钨合金弹头，整颗子弹闪耀着银色的光泽。", damage: "+3", penetration: "3", perk: "太子任务供应解锁。", sourcePrice: "150＄/1", basePrice: 450, stock: 0, locked: true, lockReason: "太子任务供应解锁" , unit: "发" },
-  { id: "277-wolverine-sub", category: "rifle", family: ".277 Wolverine", name: ".277 Wolverine（Subsonic）", description: "采用了更重的弹头以达到亚音速效果。", damage: null, penetration: "2", perk: "消音", sourcePrice: "100＄/1", basePrice: 300, stock: 120, unit: "发" },
-  { id: "556x45-m855", category: "rifle", family: "5.56×45mm", name: "5.56×45mm（M855）", description: "北约最常见的小口径步枪弹，也是性能最差的小口径步枪弹。在沃尔玛就能买到。", damage: null, penetration: "2", perk: "", sourcePrice: "1＄/1", basePrice: 3, stock: 2000, unit: "发" },
-  { id: "556x45-m955", category: "rifle", family: "5.56×45mm", name: "5.56×45mm（M955）", description: "采用了钨芯的穿甲特化版本。", damage: null, penetration: "4", perk: "", sourcePrice: "20＄/1", basePrice: 60, stock: 350, unit: "发" },
+  { id: "277-wolverine-fmj", category: "rifle", family: ".277 Wolverine", name: ".277 Wolverine（FMJ）", description: "一款民间研发的枪弹，使用 5.56 的弹壳缩颈装入 6.8 SPC 的弹头，其设计初衷是融合 5.56 NATO、6.8 SPC、7.62×39mm 三者的优点。", damage: "+1", penetration: "2", perk: "可复装", sourcePrice: "100＄/1", basePrice: 100, stock: 260, unit: "发" },
+  { id: "277-wolverine-silver", category: "rifle", family: ".277 Wolverine", name: ".277 Wolverine（Silver）", description: "钛合金弹壳加上钨合金弹头，整颗子弹闪耀着银色的光泽。", damage: "+3", penetration: "3", perk: "太子任务供应解锁。", sourcePrice: "150＄/1", basePrice: 150, stock: 0, locked: true, lockReason: "太子任务供应解锁" , unit: "发" },
+  { id: "277-wolverine-sub", category: "rifle", family: ".277 Wolverine", name: ".277 Wolverine（Subsonic）", description: "采用了更重的弹头以达到亚音速效果。", damage: null, penetration: "2", perk: "消音", sourcePrice: "100＄/1", basePrice: 100, stock: 120, unit: "发" },
+  { id: "556x45-m855", category: "rifle", family: "5.56×45mm", name: "5.56×45mm（M855）", description: "北约最常见的小口径步枪弹，也是性能最差的小口径步枪弹。在沃尔玛就能买到。", damage: null, penetration: "2", perk: "", sourcePrice: "1＄/1", basePrice: 1, stock: 2000, unit: "发" },
+  { id: "556x45-m955", category: "rifle", family: "5.56×45mm", name: "5.56×45mm（M955）", description: "采用了钨芯的穿甲特化版本。", damage: null, penetration: "4", perk: "", sourcePrice: "20＄/1", basePrice: 20, stock: 350, unit: "发" },
   { id: "405-wcf", category: "rifle", family: ".405 WCF", name: ".405 WCF", description: "要说那是子弹，未免过于巨大。宽厚、沉重，而且很粗糙，简直就是炮弹。", damage: "+5", penetration: "4", perk: "完成任意一个剧本解锁。", sourcePrice: "10000￥/1", basePrice: 10000, stock: 0, locked: true, lockReason: "完成任意一个剧本解锁", unit: "发" },
   { id: "566x120", category: "rifle", family: "5.66×120mm", name: "5.66×120mm", description: "文档未提供描述。", damage: null, penetration: "1", perk: "对砼鬼造伤 +2。", sourcePrice: "3000￥/1", basePrice: 3000, stock: 35, unit: "发" },
   // 手枪弹类
   { id: "9x19-fmj", category: "pistol", family: "9×19mm", name: "9×19mm（FMJ）", description: "享誉全球。", damage: "-10", penetration: "0", perk: "", sourcePrice: "1￥/1", basePrice: 1, stock: 2200, unit: "发" },
   { id: "9x19-ap", category: "pistol", family: "9×19mm", name: "9×19mm（AP）", description: "穿甲版本。", damage: "-10", penetration: "1", perk: "", sourcePrice: "10￥/1", basePrice: 10, stock: 800, unit: "发" },
   { id: "762x17", category: "pistol", family: "7.62×17mm", name: "7.62×17mm", description: "这款特殊的静音手枪弹药在对越战争中使用。", damage: "-10", penetration: "0", perk: "消音", sourcePrice: "7￥/1", basePrice: 7, stock: 300, unit: "发" },
-  { id: "357-magnum", category: "pistol", family: ".357 Magnum", name: ".357 Magnum", description: "让人想起了牛仔时代。", damage: "-5", penetration: "2", perk: "", sourcePrice: "1＄/1", basePrice: 3, stock: 500, unit: "发" },
+  { id: "357-magnum", category: "pistol", family: ".357 Magnum", name: ".357 Magnum", description: "让人想起了牛仔时代。", damage: "-5", penetration: "2", perk: "", sourcePrice: "1＄/1", basePrice: 1, stock: 500, unit: "发" },
   { id: "22lr", category: "pistol", family: ".22lr", name: ".22lr", description: "广受好评的运动弹药，完全不适合战斗。", damage: "-20", penetration: "0", perk: "", sourcePrice: "1￥/1", basePrice: 1, stock: 1500, unit: "发" },
   { id: "45acp", category: "pistol", family: ".45 ACP", name: ".45 ACP", description: "一款更老派的美国手枪弹。", damage: "-10", penetration: "0", perk: "", sourcePrice: "10￥/1", basePrice: 10, stock: 700, unit: "发" },
   { id: "38-super", category: "pistol", family: ".38 Super", name: ".38 Super", description: "在 9mm 手枪弹的基础上加量了装药，使其达到了惊人的膛口初速。", damage: "-7", penetration: "1", perk: "", sourcePrice: "100￥/1", basePrice: 100, stock: 180, unit: "发" },
 ];
 
 export function allCatalogItems() {
+  const withCurrency = (market, item) => ({
+    market,
+    ...item,
+    currency: /[＄$]/u.test(item.sourcePrice || "") ? "USD" : "CASH",
+  });
   return [
-    ...GUNS.map((item) => ({ market: "guns", ...item })),
-    ...AMMO.map((item) => ({ market: "ammo", ...item })),
+    ...GUNS.map((item) => withCurrency("guns", item)),
+    ...AMMO.map((item) => withCurrency("ammo", item)),
   ];
 }

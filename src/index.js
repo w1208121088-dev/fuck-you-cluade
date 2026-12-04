@@ -1,8 +1,15 @@
 import { DurableObject } from "cloudflare:workers";
 import { GUNS, AMMO, allCatalogItems } from "./catalog.js";
 
-const VERSION = "v1.2-cloudflare-armory";
-const STARTING_CASH = 100000;
+const VERSION = "v2.1-final-currency-system";
+const SESSION_COOKIE = "gz_session";
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const PASSWORD_ITERATIONS = 310_000;
+const AUTH_WINDOW_MS = 15 * 60 * 1000;
+const AUTH_LOCK_MS = 15 * 60 * 1000;
+const STARTING_CASH = 50000;
+const STARTING_USD = 0;
+const EXCHANGE_RATE_CASH_PER_USD = 7;
 const DRIFT_INTERVAL_MS = 10_000;
 const MARKET_EVENT_INTERVAL_MS = 2 * 60 * 60 * 1000;
 
@@ -71,25 +78,64 @@ function catalogInventoryKeys(market) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-
-    if (url.pathname === "/websocket") {
-      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
-        return new Response("Expected WebSocket", { status: 426 });
-      }
-
-      const playerId = url.searchParams.get("playerId") ?? "";
-      if (!playerId || playerId.length > 128) {
-        return new Response("Invalid player id", { status: 400 });
-      }
-
+    if (url.pathname === "/websocket" || url.pathname.startsWith("/api/")) {
       const id = env.MARKET.idFromName("global-market");
-      const stub = env.MARKET.get(id);
-      return stub.fetch(request);
+      return env.MARKET.get(id).fetch(request);
     }
-
     return env.ASSETS.fetch(request);
   },
 };
+
+function jsonResponse(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
+  });
+}
+
+function base64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function fromBase64Url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function derivePassword(password, salt, iterations = PASSWORD_ITERATIONS) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+    key,
+    256,
+  );
+  return new Uint8Array(bits);
+}
+
+function safeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a[i] ^ b[i];
+  return difference === 0;
+}
+
+function readCookie(request, name) {
+  const cookieHeader = request.headers.get("Cookie") || "";
+  for (const part of cookieHeader.split(";")) {
+    const index = part.indexOf("=");
+    if (index < 0) continue;
+    if (part.slice(0, index).trim() === name) return part.slice(index + 1).trim();
+  }
+  return null;
+}
 
 export class MarketDurableObject extends DurableObject {
   constructor(ctx, env) {
@@ -102,6 +148,7 @@ export class MarketDurableObject extends DurableObject {
         CREATE TABLE IF NOT EXISTS players (
           player_id TEXT PRIMARY KEY,
           cash REAL NOT NULL,
+          dollars REAL NOT NULL DEFAULT 0,
           stones TEXT NOT NULL,
           rabbits TEXT NOT NULL,
           guns TEXT NOT NULL DEFAULT '{}',
@@ -123,12 +170,58 @@ export class MarketDurableObject extends DurableObject {
           stock INTEGER NOT NULL,
           initial_stock INTEGER NOT NULL,
           locked INTEGER NOT NULL DEFAULT 0,
+          currency TEXT NOT NULL DEFAULT 'CASH',
           PRIMARY KEY (market, item_id)
         );
 
         CREATE TABLE IF NOT EXISTS meta (
           key TEXT PRIMARY KEY,
           value TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS accounts (
+          account_id INTEGER PRIMARY KEY AUTOINCREMENT,
+          username TEXT NOT NULL,
+          username_norm TEXT NOT NULL UNIQUE,
+          player_id TEXT NOT NULL UNIQUE,
+          password_salt TEXT NOT NULL,
+          password_hash TEXT NOT NULL,
+          password_iterations INTEGER NOT NULL,
+          created_at INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS account_sessions (
+          token_hash TEXT PRIMARY KEY,
+          account_id INTEGER NOT NULL,
+          expires_at INTEGER NOT NULL,
+          created_at INTEGER NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_account_sessions_account ON account_sessions(account_id);
+
+        CREATE TABLE IF NOT EXISTS account_trades (
+          trade_id INTEGER PRIMARY KEY AUTOINCREMENT,
+          account_id INTEGER NOT NULL,
+          category TEXT NOT NULL,
+          item_id TEXT NOT NULL,
+          item_name TEXT NOT NULL,
+          side TEXT NOT NULL,
+          quantity REAL NOT NULL,
+          unit_price REAL NOT NULL,
+          total REAL NOT NULL,
+          cash_after REAL NOT NULL,
+          currency TEXT NOT NULL DEFAULT 'CASH',
+          dollars_after REAL NOT NULL DEFAULT 0,
+          created_at INTEGER NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_account_trades_history ON account_trades(account_id, created_at DESC, trade_id DESC);
+
+        CREATE TABLE IF NOT EXISTS auth_limits (
+          bucket_key TEXT PRIMARY KEY,
+          failures INTEGER NOT NULL,
+          window_start INTEGER NOT NULL,
+          locked_until INTEGER NOT NULL DEFAULT 0
         );
       `);
 
@@ -141,6 +234,27 @@ export class MarketDurableObject extends DurableObject {
       }
       if (!playerColumns.has("ammo")) {
         this.sql.exec(`ALTER TABLE players ADD COLUMN ammo TEXT NOT NULL DEFAULT '{}'`);
+      }
+      if (!playerColumns.has("dollars")) {
+        this.sql.exec(`ALTER TABLE players ADD COLUMN dollars REAL NOT NULL DEFAULT 0`);
+        if (playerColumns.has("usd")) this.sql.exec(`UPDATE players SET dollars = COALESCE(usd, 0)`);
+      }
+      const tradeColumns = new Set(this.sql.exec(`PRAGMA table_info(account_trades)`).toArray().map((column) => column.name));
+      if (!tradeColumns.has("currency")) this.sql.exec(`ALTER TABLE account_trades ADD COLUMN currency TEXT NOT NULL DEFAULT 'CASH'`);
+      if (!tradeColumns.has("dollars_after")) {
+        this.sql.exec(`ALTER TABLE account_trades ADD COLUMN dollars_after REAL NOT NULL DEFAULT 0`);
+        if (tradeColumns.has("usd_after")) this.sql.exec(`UPDATE account_trades SET dollars_after = COALESCE(usd_after, 0)`);
+      }
+      const catalogColumns = new Set(this.sql.exec(`PRAGMA table_info(catalog_market)`).toArray().map((column) => column.name));
+      if (!catalogColumns.has("currency")) {
+        this.sql.exec(`ALTER TABLE catalog_market ADD COLUMN currency TEXT NOT NULL DEFAULT 'CASH'`);
+        for (const item of allCatalogItems()) {
+          if (item.currency === "USD") {
+            this.sql.exec(`UPDATE catalog_market SET price = CASE WHEN price IS NULL THEN NULL ELSE price / 3.0 END, base_price = CASE WHEN base_price IS NULL THEN NULL ELSE base_price / 3.0 END, currency = 'USD' WHERE market = ? AND item_id = ?`, item.market, item.id);
+          } else {
+            this.sql.exec(`UPDATE catalog_market SET currency = 'CASH' WHERE market = ? AND item_id = ?`, item.market, item.id);
+          }
+        }
       }
 
       const count = this.sql.exec(`SELECT COUNT(*) AS count FROM market_items`).one().count;
@@ -159,8 +273,8 @@ export class MarketDurableObject extends DurableObject {
       for (const item of allCatalogItems()) {
         this.sql.exec(
           `INSERT OR IGNORE INTO catalog_market
-            (market, item_id, price, base_price, stock, initial_stock, locked)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            (market, item_id, price, base_price, stock, initial_stock, locked, currency)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
           item.market,
           item.id,
           item.basePrice,
@@ -168,6 +282,7 @@ export class MarketDurableObject extends DurableObject {
           item.stock,
           item.stock,
           item.locked ? 1 : 0,
+          item.currency,
         );
       }
 
@@ -188,30 +303,322 @@ export class MarketDurableObject extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
 
-    if (url.pathname !== "/websocket") {
-      return new Response("Not found", { status: 404 });
-    }
-
+    if (url.pathname.startsWith("/api/")) return this.handleApi(request, url);
+    if (url.pathname !== "/websocket") return new Response("Not found", { status: 404 });
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response("Expected WebSocket", { status: 426 });
     }
+    if (!this.isSameOrigin(request)) return new Response("Forbidden origin", { status: 403 });
 
-    const playerId = url.searchParams.get("playerId") ?? "";
-    if (!playerId) {
-      return new Response("Missing playerId", { status: 400 });
-    }
+    const session = await this.getSession(request);
+    if (!session) return new Response("Unauthorized", { status: 401 });
 
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ playerId });
+    server.serializeAttachment({
+      accountId: Number(session.account_id),
+      playerId: session.player_id,
+      username: session.username,
+      sessionHash: session.token_hash,
+    });
 
-    await this.ensurePlayer(playerId);
+    const player = this.ensurePlayer(session.player_id);
     server.send(JSON.stringify(this.marketSnapshot()));
-    server.send(JSON.stringify({ type: "player", data: this.loadPlayer(playerId) }));
-
+    server.send(JSON.stringify({ type: "player", data: player }));
+    server.send(JSON.stringify(this.accountSnapshot(session.account_id, session.username, session.created_at)));
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  isSameOrigin(request) {
+    const origin = request.headers.get("Origin");
+    return !origin || origin === new URL(request.url).origin;
+  }
+
+  async handleApi(request, url) {
+    if (url.pathname === "/api/me" && request.method === "GET") {
+      const session = await this.getSession(request);
+      if (!session) return jsonResponse({ error: "尚未登录" }, 401);
+      const player = this.ensurePlayer(session.player_id);
+      return jsonResponse({
+        account: { username: session.username, createdAt: Number(session.created_at) },
+        player,
+        trades: this.loadTradeHistory(session.account_id),
+      });
+    }
+
+    if (url.pathname === "/api/register" && request.method === "POST") {
+      if (!this.isSameOrigin(request)) return jsonResponse({ error: "请求来源不合法" }, 403);
+      return this.registerAccount(request);
+    }
+
+    if (url.pathname === "/api/login" && request.method === "POST") {
+      if (!this.isSameOrigin(request)) return jsonResponse({ error: "请求来源不合法" }, 403);
+      return this.loginAccount(request);
+    }
+
+    if (url.pathname === "/api/logout" && request.method === "POST") {
+      if (!this.isSameOrigin(request)) return jsonResponse({ error: "请求来源不合法" }, 403);
+      return this.logoutAccount(request);
+    }
+    if (url.pathname === "/api/exchange" && request.method === "POST") {
+      if (!this.isSameOrigin(request)) return jsonResponse({ error: "请求来源不合法" }, 403);
+      return this.exchangeCurrency(request);
+    }
+
+    return jsonResponse({ error: "Not found" }, 404);
+  }
+
+  async parseJsonBody(request) {
+    const contentLength = Number(request.headers.get("Content-Length") || 0);
+    if (contentLength > 8192) throw new Error("请求内容过大");
+    try {
+      return await request.json();
+    } catch {
+      throw new Error("请求格式无效");
+    }
+  }
+
+  normalizeUsername(value) {
+    if (typeof value !== "string") return null;
+    const username = value.normalize("NFC").trim();
+    const length = [...username].length;
+    if (length < 2 || length > 16 || !/^[\p{L}\p{N} _.-]+$/u.test(username)) return null;
+    return { username, normalized: username.toLowerCase() };
+  }
+
+  validatePassword(value) {
+    return typeof value === "string" && value.length >= 10 && value.length <= 128;
+  }
+
+  async getAuthBuckets(usernameNorm, request) {
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    return {
+      username: await sha256Hex(`username:${usernameNorm}`),
+      ip: await sha256Hex(`ip:${ip}`),
+    };
+  }
+
+  isRateLimited(bucketKey) {
+    const row = this.sql.exec(`SELECT locked_until FROM auth_limits WHERE bucket_key = ?`, bucketKey).toArray()[0];
+    return Boolean(row && Number(row.locked_until) > Date.now());
+  }
+
+  recordAuthFailure(bucketKey, threshold) {
+    const now = Date.now();
+    const row = this.sql.exec(`SELECT failures, window_start FROM auth_limits WHERE bucket_key = ?`, bucketKey).toArray()[0];
+    let failures = row && now - Number(row.window_start) < AUTH_WINDOW_MS ? Number(row.failures) + 1 : 1;
+    const windowStart = row && now - Number(row.window_start) < AUTH_WINDOW_MS ? Number(row.window_start) : now;
+    const lockedUntil = failures >= threshold ? now + AUTH_LOCK_MS : 0;
+    this.sql.exec(
+      `INSERT INTO auth_limits (bucket_key, failures, window_start, locked_until) VALUES (?, ?, ?, ?)
+       ON CONFLICT(bucket_key) DO UPDATE SET failures=excluded.failures, window_start=excluded.window_start, locked_until=excluded.locked_until`,
+      bucketKey, failures, windowStart, lockedUntil,
+    );
+  }
+
+  clearAuthFailures(...keys) {
+    for (const key of keys) this.sql.exec(`DELETE FROM auth_limits WHERE bucket_key = ?`, key);
+  }
+
+  async registerAccount(request) {
+    let body;
+    try { body = await this.parseJsonBody(request); }
+    catch (error) { return jsonResponse({ error: error.message }, 400); }
+
+    const normalized = this.normalizeUsername(body?.username);
+    if (!normalized) return jsonResponse({ error: "账户名需为 2–16 个汉字、字母或数字，可使用 _ 和 -" }, 400);
+    if (!this.validatePassword(body?.password)) return jsonResponse({ error: "密码长度必须为 10–128 个字符" }, 400);
+
+    const existing = this.sql.exec(`SELECT account_id FROM accounts WHERE username_norm = ?`, normalized.normalized).toArray()[0];
+    if (existing) return jsonResponse({ error: "这个账户名已经被注册" }, 409);
+
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const passwordHash = await derivePassword(body.password, salt, PASSWORD_ITERATIONS);
+    // Legacy player records had no passwords. The first account registration using
+    // the same player name adopts that old profile so existing balances/holdings survive.
+    const legacyPlayer = this.sql.exec(
+      `SELECT player_id FROM players WHERE player_id = ? COLLATE NOCASE LIMIT 1`,
+      normalized.username,
+    ).toArray()[0];
+    const playerId = legacyPlayer?.player_id || `account_${crypto.randomUUID()}`;
+    const now = Date.now();
+
+    try {
+      this.sql.exec(
+        `INSERT INTO accounts (username, username_norm, player_id, password_salt, password_hash, password_iterations, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        normalized.username,
+        normalized.normalized,
+        playerId,
+        base64Url(salt),
+        base64Url(passwordHash),
+        PASSWORD_ITERATIONS,
+        now,
+      );
+    } catch (error) {
+      console.error("account registration failed", error);
+      return jsonResponse({ error: "账户创建失败，可能是账户名刚刚被占用，请重试" }, 409);
+    }
+
+    const account = this.sql.exec(`SELECT account_id FROM accounts WHERE username_norm = ?`, normalized.normalized).toArray()[0];
+    this.ensurePlayer(playerId);
+    return this.createSessionResponse(Number(account.account_id), normalized.username, playerId, now, "注册成功");
+  }
+
+  async loginAccount(request) {
+    let body;
+    try { body = await this.parseJsonBody(request); }
+    catch (error) { return jsonResponse({ error: error.message }, 400); }
+
+    const normalized = this.normalizeUsername(body?.username);
+    if (!normalized || typeof body?.password !== "string" || body.password.length > 128) {
+      return jsonResponse({ error: "账户名或密码错误" }, 401);
+    }
+
+    const buckets = await this.getAuthBuckets(normalized.normalized, request);
+    if (this.isRateLimited(buckets.username) || this.isRateLimited(buckets.ip)) {
+      return jsonResponse({ error: "登录尝试过多，请 15 分钟后再试" }, 429);
+    }
+
+    const account = this.sql.exec(
+      `SELECT account_id, username, player_id, password_salt, password_hash, password_iterations, created_at
+       FROM accounts WHERE username_norm = ?`,
+      normalized.normalized,
+    ).toArray()[0];
+
+    // Perform a dummy PBKDF2 derivation for unknown users to reduce username enumeration.
+    const salt = account ? fromBase64Url(account.password_salt) : new Uint8Array(16).fill(23);
+    const actualHash = await derivePassword(body.password, salt, account ? Number(account.password_iterations) : PASSWORD_ITERATIONS);
+    const expectedHash = account ? fromBase64Url(account.password_hash) : new Uint8Array(32).fill(91);
+    const valid = Boolean(account && safeEqual(actualHash, expectedHash));
+
+    if (!valid) {
+      this.recordAuthFailure(buckets.username, 8);
+      this.recordAuthFailure(buckets.ip, 20);
+      return jsonResponse({ error: "账户名或密码错误" }, 401);
+    }
+
+    this.clearAuthFailures(buckets.username, buckets.ip);
+    this.ensurePlayer(account.player_id);
+    return this.createSessionResponse(
+      Number(account.account_id), account.username, account.player_id, Number(account.created_at), "登录成功",
+    );
+  }
+
+  async createSessionResponse(accountId, username, playerId, createdAt, message) {
+    const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
+    const token = base64Url(tokenBytes);
+    const tokenHash = await sha256Hex(token);
+    const now = Date.now();
+    const expiresAt = now + SESSION_TTL_MS;
+    this.sql.exec(`DELETE FROM account_sessions WHERE expires_at <= ?`, now);
+    this.sql.exec(
+      `INSERT INTO account_sessions (token_hash, account_id, expires_at, created_at) VALUES (?, ?, ?, ?)`,
+      tokenHash, accountId, expiresAt, now,
+    );
+    const cookie = `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`;
+    return jsonResponse({ ok: true, message, account: { username, createdAt } }, 200, { "Set-Cookie": cookie });
+  }
+
+  async getSession(request) {
+    const token = readCookie(request, SESSION_COOKIE);
+    if (!token || token.length > 128) return null;
+    const tokenHash = await sha256Hex(token);
+    const row = this.sql.exec(
+      `SELECT s.token_hash, s.account_id, s.expires_at, a.username, a.player_id, a.created_at
+       FROM account_sessions s JOIN accounts a ON a.account_id = s.account_id
+       WHERE s.token_hash = ?`,
+      tokenHash,
+    ).toArray()[0];
+    if (!row || Number(row.expires_at) <= Date.now()) {
+      if (row) this.sql.exec(`DELETE FROM account_sessions WHERE token_hash = ?`, tokenHash);
+      return null;
+    }
+    return row;
+  }
+
+  async logoutAccount(request) {
+    const token = readCookie(request, SESSION_COOKIE);
+    if (token) {
+      const tokenHash = await sha256Hex(token);
+      const session = this.sql.exec(`SELECT account_id FROM account_sessions WHERE token_hash = ?`, tokenHash).toArray()[0];
+      this.sql.exec(`DELETE FROM account_sessions WHERE token_hash = ?`, tokenHash);
+      if (session) {
+        for (const ws of this.ctx.getWebSockets()) {
+          const attachment = ws.deserializeAttachment();
+          if (attachment?.sessionHash === tokenHash) {
+            try { ws.close(4001, "Logged out"); } catch { /* already closed */ }
+          }
+        }
+      }
+    }
+    const cookie = `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
+    return jsonResponse({ ok: true }, 200, { "Set-Cookie": cookie });
+  }
+
+  accountSnapshot(accountId, username, createdAt) {
+    return {
+      type: "account_snapshot",
+      account: { username, createdAt: Number(createdAt) },
+      trades: this.loadTradeHistory(accountId),
+    };
+  }
+
+  loadTradeHistory(accountId) {
+    return this.sql.exec(
+      `SELECT trade_id, category, item_id, item_name, side, quantity, unit_price, total, cash_after, currency, dollars_after, created_at
+       FROM account_trades WHERE account_id = ? ORDER BY created_at DESC, trade_id DESC LIMIT 100`,
+      accountId,
+    ).toArray().map((row) => ({
+      id: Number(row.trade_id), category: row.category, itemId: row.item_id, itemName: row.item_name,
+      side: row.side, quantity: Number(row.quantity), unitPrice: Number(row.unit_price),
+      total: Number(row.total), cashAfter: Number(row.cash_after), currency: row.currency || "CASH",
+      dollarsAfter: Number(row.dollars_after || 0), createdAt: Number(row.created_at),
+    }));
+  }
+
+  recordTrade(accountId, category, itemId, itemName, side, quantity, unitPrice, total, currency, player) {
+    this.sql.exec(
+      `INSERT INTO account_trades
+        (account_id, category, item_id, item_name, side, quantity, unit_price, total, cash_after, currency, dollars_after, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      accountId, category, String(itemId), itemName, side, quantity, unitPrice, total,
+      player.cash, currency, player.dollars || 0, Date.now(),
+    );
+  }
+
+  async exchangeCurrency(request) {
+    const session = await this.getSession(request);
+    if (!session) return jsonResponse({ error: "登录状态已失效，请重新登录" }, 401);
+    let body;
+    try { body = await this.parseJsonBody(request); }
+    catch (error) { return jsonResponse({ error: error.message }, 400); }
+    const direction = body?.direction;
+    const raw = Number(body?.amount);
+    if (!Number.isFinite(raw) || raw < 0.01 || raw > 10000000) return jsonResponse({ error: "兑换金额必须在 0.01 至 10,000,000 美元之间" }, 400);
+    const usd = Math.round((raw + Number.EPSILON) * 100) / 100;
+    if (Math.abs(usd - raw) > 0.000001) return jsonResponse({ error: "兑换金额最多保留两位小数" }, 400);
+    const cash = Math.round(usd * EXCHANGE_RATE_CASH_PER_USD * 100) / 100;
+    const player = this.ensurePlayer(session.player_id);
+    if (direction === "cash_to_usd") {
+      if (player.cash + 0.000001 < cash) return jsonResponse({ error: `钞余额不足：兑换 $${usd.toFixed(2)} 需要 ${cash.toFixed(2)} 钞` }, 400);
+      player.cash = Math.round((player.cash - cash) * 100) / 100;
+      player.dollars = Math.round((player.dollars + usd) * 100) / 100;
+      this.recordTrade(Number(session.account_id), "exchange", "cash_to_usd", "钞兑换美元", "exchange", usd, EXCHANGE_RATE_CASH_PER_USD, cash, "CASH", player);
+    } else if (direction === "usd_to_cash") {
+      if (player.dollars + 0.000001 < usd) return jsonResponse({ error: `美元余额不足：当前只有 $${Number(player.dollars).toFixed(2)}` }, 400);
+      player.dollars = Math.round((player.dollars - usd) * 100) / 100;
+      player.cash = Math.round((player.cash + cash) * 100) / 100;
+      this.recordTrade(Number(session.account_id), "exchange", "usd_to_cash", "美元兑换钞", "exchange", usd, 1, usd, "USD", player);
+    } else return jsonResponse({ error: "未知兑换方向" }, 400);
+    this.savePlayer(session.player_id, player);
+    return jsonResponse({ ok: true, message: direction === "cash_to_usd" ? `兑换成功：-${cash.toFixed(2)} 钞，+$${usd.toFixed(2)}` : `兑换成功：-$${usd.toFixed(2)}，+${cash.toFixed(2)} 钞`, player, trades: this.loadTradeHistory(Number(session.account_id)) });
+  }
+
+  sendAccountSnapshot(ws, accountId, username) {
+    const row = this.sql.exec(`SELECT created_at FROM accounts WHERE account_id = ?`, accountId).toArray()[0];
+    if (row) ws.send(JSON.stringify(this.accountSnapshot(accountId, username, row.created_at)));
+  }
   async alarm() {
     try {
       this.applyRandomDrift();
@@ -234,8 +641,17 @@ export class MarketDurableObject extends DurableObject {
   async webSocketMessage(ws, message) {
     const connection = ws.deserializeAttachment();
     const playerId = connection?.playerId;
-    if (!playerId) {
-      ws.send(JSON.stringify({ type: "error", msg: "连接状态无效，请刷新页面" }));
+    const accountId = Number(connection?.accountId);
+    if (!playerId || !Number.isFinite(accountId) || accountId <= 0 || !connection?.sessionHash) {
+      try { ws.close(4001, "Invalid account session"); } catch {}
+      return;
+    }
+    const activeSession = this.sql.exec(
+      `SELECT account_id, expires_at FROM account_sessions WHERE token_hash = ?`,
+      connection.sessionHash,
+    ).toArray()[0];
+    if (!activeSession || Number(activeSession.account_id) !== accountId || Number(activeSession.expires_at) <= Date.now()) {
+      try { ws.close(4001, "Session expired"); } catch {}
       return;
     }
 
@@ -248,9 +664,9 @@ export class MarketDurableObject extends DurableObject {
     }
 
     if (msg?.action === "buy") {
-      await this.handleTrade(ws, playerId, msg, true);
+      await this.handleTrade(ws, playerId, accountId, connection.username, msg, true);
     } else if (msg?.action === "sell") {
-      await this.handleTrade(ws, playerId, msg, false);
+      await this.handleTrade(ws, playerId, accountId, connection.username, msg, false);
     }
   }
 
@@ -307,6 +723,7 @@ export class MarketDurableObject extends DurableObject {
       guns[definition.category].push({
         ...definition,
         price: row.price == null ? null : Number(row.price),
+        currency: row.currency || definition.currency || "CASH",
         stock: Number(row.stock),
         locked: Boolean(row.locked),
       });
@@ -317,6 +734,7 @@ export class MarketDurableObject extends DurableObject {
       ammo[definition.category].push({
         ...definition,
         price: row.price == null ? null : Number(row.price),
+        currency: row.currency || definition.currency || "CASH",
         stock: Number(row.stock),
         locked: Boolean(row.locked),
       });
@@ -348,11 +766,12 @@ export class MarketDurableObject extends DurableObject {
 
   loadPlayer(playerId) {
     const row = this.sql
-      .exec(`SELECT cash, stones, rabbits, guns, ammo FROM players WHERE player_id = ?`, playerId)
+      .exec(`SELECT cash, dollars, stones, rabbits, guns, ammo FROM players WHERE player_id = ?`, playerId)
       .toArray()[0];
     if (!row) return null;
     return {
       cash: Number(row.cash),
+      dollars: Number(row.dollars || 0),
       stones: JSON.parse(row.stones),
       rabbits: JSON.parse(row.rabbits),
       guns: JSON.parse(row.guns || "{}"),
@@ -362,16 +781,18 @@ export class MarketDurableObject extends DurableObject {
 
   savePlayer(playerId, player) {
     this.sql.exec(
-      `INSERT INTO players (player_id, cash, stones, rabbits, guns, ammo)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO players (player_id, cash, dollars, stones, rabbits, guns, ammo)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(player_id) DO UPDATE SET
          cash=excluded.cash,
+         dollars=excluded.dollars,
          stones=excluded.stones,
          rabbits=excluded.rabbits,
          guns=excluded.guns,
          ammo=excluded.ammo`,
       playerId,
       player.cash,
+      player.dollars || 0,
       JSON.stringify(player.stones),
       JSON.stringify(player.rabbits),
       JSON.stringify(player.guns),
@@ -383,6 +804,7 @@ export class MarketDurableObject extends DurableObject {
     const existing = this.loadPlayer(playerId);
     if (existing) {
       let changed = false;
+      if (!Number.isFinite(existing.dollars)) { existing.dollars = 0; changed = true; }
       for (const item of Object.keys(STONES_BASE)) {
         if (!(item in existing.stones)) { existing.stones[item] = 0; changed = true; }
       }
@@ -401,6 +823,7 @@ export class MarketDurableObject extends DurableObject {
 
     const player = {
       cash: STARTING_CASH,
+      dollars: STARTING_USD,
       stones: Object.fromEntries(Object.keys(STONES_BASE).map((item) => [item, 0])),
       rabbits: Object.fromEntries(Object.keys(RABBITS_BASE).map((item) => [item, 0])),
       guns: Object.fromEntries(catalogInventoryKeys("guns").map((item) => [item, 0])),
@@ -467,7 +890,7 @@ export class MarketDurableObject extends DurableObject {
 
   getCatalogRow(market, itemId) {
     return this.sql.exec(
-      `SELECT market, item_id, price, base_price, stock, initial_stock, locked
+      `SELECT market, item_id, price, base_price, stock, initial_stock, locked, currency
        FROM catalog_market WHERE market = ? AND item_id = ?`,
       market,
       itemId,
@@ -496,10 +919,10 @@ export class MarketDurableObject extends DurableObject {
     this.setCatalogPrice(row.market, row.item_id, this.clampPrice(current * factor, base));
   }
 
-  async handleTrade(ws, playerId, msg, isBuy) {
+  async handleTrade(ws, playerId, accountId, username, msg, isBuy) {
     const category = msg?.category;
     if (category === "guns" || category === "ammo") {
-      this.handleCatalogTrade(ws, playerId, msg, isBuy, category);
+      this.handleCatalogTrade(ws, playerId, accountId, username, msg, isBuy, category);
       return;
     }
 
@@ -543,6 +966,7 @@ export class MarketDurableObject extends DurableObject {
 
     this.applyPriceImpact(category, item, qty, isBuy);
     this.savePlayer(playerId, player);
+    this.recordTrade(accountId, category, item, item, isBuy ? "buy" : "sell", qty, Number(price), total, "CASH", player);
 
     const actionWord = isBuy ? "买入" : "卖出";
     ws.send(JSON.stringify({
@@ -550,10 +974,11 @@ export class MarketDurableObject extends DurableObject {
       msg: `${actionWord} ${item} ×${qty}，成交价 ${Number(price).toFixed(0)} 钞/单位，合计 ${total.toFixed(0)} 钞`,
       data: player,
     }));
+    this.sendAccountSnapshot(ws, accountId, username);
     this.broadcast(JSON.stringify(this.marketSnapshot()));
   }
 
-  handleCatalogTrade(ws, playerId, msg, isBuy, market) {
+  handleCatalogTrade(ws, playerId, accountId, username, msg, isBuy, market) {
     const itemId = String(msg?.item ?? "");
     const qtyRaw = Number(msg?.qty ?? 0);
     const qty = Math.trunc(qtyRaw);
@@ -574,6 +999,10 @@ export class MarketDurableObject extends DurableObject {
     }
 
     const price = Number(row.price);
+    const currency = row.currency === "USD" ? "USD" : "CASH";
+    const walletKey = currency === "USD" ? "dollars" : "cash";
+    const currencyLabel = currency === "USD" ? "美元" : "钞";
+    const currencySymbol = currency === "USD" ? "$" : "钞";
     const stock = Number(row.stock);
     if (isBuy && stock < qty) {
       ws.send(JSON.stringify({ type: "error", msg: `市场库存不足，当前仅余 ${stock} ${market === "guns" ? "支" : "发"}` }));
@@ -581,21 +1010,21 @@ export class MarketDurableObject extends DurableObject {
     }
 
     const player = this.ensurePlayer(playerId);
-    const total = price * qty;
+    const total = Math.round(price * qty * 100) / 100;
     if (isBuy) {
-      if (player.cash < total) {
-        ws.send(JSON.stringify({ type: "error", msg: `钞不够，需要 ${total.toFixed(0)} 钞，你只有 ${player.cash.toFixed(0)} 钞` }));
+      if (Number(player[walletKey] || 0) + 0.000001 < total) {
+        ws.send(JSON.stringify({ type: "error", msg: `${currencyLabel}余额不足，需要 ${currencySymbol}${total.toFixed(2)}，当前余额 ${currencySymbol}${Number(player[walletKey] || 0).toFixed(2)}` }));
         return;
       }
-      player.cash -= total;
+      player[walletKey] = Math.round((Number(player[walletKey] || 0) - total) * 100) / 100;
       player[market][itemId] = (player[market][itemId] ?? 0) + qty;
     } else {
       const holding = Number(player[market][itemId] ?? 0);
       if (holding < qty) {
-        ws.send(JSON.stringify({ type: "error", msg: `持仓不足，你只有 ${holding} ${market === "guns" ? "支" : "发"}` }));
+        ws.send(JSON.stringify({ type: "error", msg: `持仓不足，当前只有 ${holding} ${market === "guns" ? "支" : "发"}` }));
         return;
       }
-      player.cash += total;
+      player[walletKey] = Math.round((Number(player[walletKey] || 0) + total) * 100) / 100;
       player[market][itemId] = holding - qty;
     }
 
@@ -608,14 +1037,16 @@ export class MarketDurableObject extends DurableObject {
     );
     this.applyCatalogPriceImpact(row, qty, isBuy, newStock);
     this.savePlayer(playerId, player);
+    this.recordTrade(accountId, market, itemId, definition.name, isBuy ? "buy" : "sell", qty, price, total, currency, player);
 
     const unit = market === "guns" ? "支" : "发";
     const actionWord = isBuy ? "买入" : "卖出";
     ws.send(JSON.stringify({
       type: "trade_ok",
-      msg: `${actionWord} ${definition.name} ×${qty}，成交价 ${price.toFixed(0)} 钞/${unit}，合计 ${total.toFixed(0)} 钞`,
+      msg: `${actionWord} ${definition.name} ×${qty}，成交价 ${currencySymbol}${price.toFixed(2)} / ${unit}，合计 ${currencySymbol}${total.toFixed(2)}`,
       data: player,
     }));
+    this.sendAccountSnapshot(ws, accountId, username);
     this.broadcast(JSON.stringify(this.marketSnapshot()));
   }
 
