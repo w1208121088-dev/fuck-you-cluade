@@ -80,7 +80,16 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/websocket" || url.pathname.startsWith("/api/")) {
       const id = env.MARKET.idFromName("global-market");
-      return env.MARKET.get(id).fetch(request);
+      try {
+        return await env.MARKET.get(id).fetch(request);
+      } catch (error) {
+        const reference = `WK-${Date.now().toString(36).toUpperCase()}`;
+        console.error(`[${reference}] Worker->Durable Object dispatch failed`, error?.stack || error);
+        if (url.pathname.startsWith("/api/")) {
+          return jsonResponse({ error: `账户服务暂时不可用。错误编号：${reference}。`, reference }, 500);
+        }
+        return new Response(`Internal Server Error (${reference})`, { status: 500 });
+      }
     }
     return env.ASSETS.fetch(request);
   },
@@ -301,6 +310,20 @@ export class MarketDurableObject extends DurableObject {
   }
 
   async fetch(request) {
+    try {
+      return await this.routeRequest(request);
+    } catch (error) {
+      const reference = `DO-${Date.now().toString(36).toUpperCase()}`;
+      const url = new URL(request.url);
+      console.error(`[${reference}] Durable Object request failed: ${request.method} ${url.pathname}`, error?.stack || error);
+      if (url.pathname.startsWith("/api/")) {
+        return jsonResponse({ error: `服务器内部错误。错误编号：${reference}。`, reference }, 500);
+      }
+      return new Response(`Internal Server Error (${reference})`, { status: 500 });
+    }
+  }
+
+  async routeRequest(request) {
     const url = new URL(request.url);
 
     if (url.pathname.startsWith("/api/")) return this.handleApi(request, url);
@@ -335,6 +358,12 @@ export class MarketDurableObject extends DurableObject {
   }
 
   async handleApi(request, url) {
+    if (url.pathname === "/api/health" && request.method === "GET") {
+      // Reaching this response confirms that the Worker routed the request into the
+      // initialized Durable Object. No account or market data is exposed.
+      return jsonResponse({ ok: true, service: "gongzhengsuo-market", version: "2.1" });
+    }
+
     if (url.pathname === "/api/me" && request.method === "GET") {
       const session = await this.getSession(request);
       if (!session) return jsonResponse({ error: "尚未登录" }, 401);
@@ -387,7 +416,9 @@ export class MarketDurableObject extends DurableObject {
   }
 
   validatePassword(value) {
-    return typeof value === "string" && value.length >= 10 && value.length <= 128;
+    if (typeof value !== "string") return false;
+    const length = value.length;
+    return length >= 5 && length <= 15;
   }
 
   async getAuthBuckets(usernameNorm, request) {
@@ -421,48 +452,72 @@ export class MarketDurableObject extends DurableObject {
   }
 
   async registerAccount(request) {
+    let stage = "读取注册请求";
+    let accountCreated = false;
     let body;
-    try { body = await this.parseJsonBody(request); }
-    catch (error) { return jsonResponse({ error: error.message }, 400); }
-
-    const normalized = this.normalizeUsername(body?.username);
-    if (!normalized) return jsonResponse({ error: "账户名需为 2–16 个汉字、字母或数字，可使用 _ 和 -" }, 400);
-    if (!this.validatePassword(body?.password)) return jsonResponse({ error: "密码长度必须为 10–128 个字符" }, 400);
-
-    const existing = this.sql.exec(`SELECT account_id FROM accounts WHERE username_norm = ?`, normalized.normalized).toArray()[0];
-    if (existing) return jsonResponse({ error: "这个账户名已经被注册" }, 409);
-
-    const salt = crypto.getRandomValues(new Uint8Array(16));
-    const passwordHash = await derivePassword(body.password, salt, PASSWORD_ITERATIONS);
-    // Legacy player records had no passwords. The first account registration using
-    // the same player name adopts that old profile so existing balances/holdings survive.
-    const legacyPlayer = this.sql.exec(
-      `SELECT player_id FROM players WHERE player_id = ? COLLATE NOCASE LIMIT 1`,
-      normalized.username,
-    ).toArray()[0];
-    const playerId = legacyPlayer?.player_id || `account_${crypto.randomUUID()}`;
-    const now = Date.now();
-
     try {
-      this.sql.exec(
-        `INSERT INTO accounts (username, username_norm, player_id, password_salt, password_hash, password_iterations, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        normalized.username,
-        normalized.normalized,
-        playerId,
-        base64Url(salt),
-        base64Url(passwordHash),
-        PASSWORD_ITERATIONS,
-        now,
-      );
+      body = await this.parseJsonBody(request);
     } catch (error) {
-      console.error("account registration failed", error);
-      return jsonResponse({ error: "账户创建失败，可能是账户名刚刚被占用，请重试" }, 409);
+      return jsonResponse({ error: error.message }, 400);
     }
+    try {
+      const normalized = this.normalizeUsername(body?.username);
+      if (!normalized) return jsonResponse({ error: "账户名需为 2–16 个汉字、字母或数字，可使用 _ 和 -" }, 400);
+      if (!this.validatePassword(body?.password)) return jsonResponse({ error: "密码长度必须为 5–15 位" }, 400);
 
-    const account = this.sql.exec(`SELECT account_id FROM accounts WHERE username_norm = ?`, normalized.normalized).toArray()[0];
-    this.ensurePlayer(playerId);
-    return this.createSessionResponse(Number(account.account_id), normalized.username, playerId, now, "注册成功");
+      stage = "检查账户名";
+      const existing = this.sql.exec(`SELECT account_id FROM accounts WHERE username_norm = ?`, normalized.normalized).toArray()[0];
+      if (existing) return jsonResponse({ error: "这个账户名已经被注册，请切换到登录" }, 409);
+
+      stage = "生成密码凭据";
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const passwordHash = await derivePassword(body.password, salt, PASSWORD_ITERATIONS);
+      // Legacy player records had no passwords. The first account registration using
+      // the same player name adopts that old profile so existing balances/holdings survive.
+      stage = "查找旧玩家档案";
+      const legacyPlayer = this.sql.exec(
+        `SELECT player_id FROM players WHERE player_id = ? COLLATE NOCASE LIMIT 1`,
+        normalized.username,
+      ).toArray()[0];
+      const playerId = legacyPlayer?.player_id || `account_${crypto.randomUUID()}`;
+      const now = Date.now();
+
+      stage = "写入账户";
+      try {
+        this.sql.exec(
+          `INSERT INTO accounts (username, username_norm, player_id, password_salt, password_hash, password_iterations, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          normalized.username,
+          normalized.normalized,
+          playerId,
+          base64Url(salt),
+          base64Url(passwordHash),
+          PASSWORD_ITERATIONS,
+          now,
+        );
+        accountCreated = true;
+      } catch (error) {
+        if (/UNIQUE constraint failed/i.test(String(error?.message || error))) {
+          return jsonResponse({ error: "这个账户名或旧玩家档案已被绑定，请改用登录或联系管理员" }, 409);
+        }
+        throw error;
+      }
+
+      stage = "初始化玩家档案";
+      const account = this.sql.exec(`SELECT account_id FROM accounts WHERE username_norm = ?`, normalized.normalized).toArray()[0];
+      if (!account) throw new Error("账户写入后无法读取 account_id");
+      this.ensurePlayer(playerId);
+
+      stage = "创建登录会话";
+      return await this.createSessionResponse(Number(account.account_id), normalized.username, playerId, now, "注册成功");
+    } catch (error) {
+      const reference = `REG-${Date.now().toString(36).toUpperCase()}`;
+      console.error(`[${reference}] account registration failed at stage: ${stage}`, error?.stack || error);
+      const message = accountCreated
+        ? `账户资料可能已创建，但后续步骤失败。请先切换到登录页面尝试登录；若仍失败，请将错误编号 ${reference} 发给管理员。`
+        : `注册服务发生内部错误（${stage}）。错误编号：${reference}。请将此编号发给管理员。`;
+      return jsonResponse({ error: message, reference, stage }, 500);
+    }
   }
 
   async loginAccount(request) {

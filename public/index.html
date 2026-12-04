@@ -250,8 +250,8 @@
       </div>
       <form id="auth-form">
         <div class="auth-field"><label for="username-input">账户名</label><input id="username-input" name="username" type="text" placeholder="2–16 位汉字、字母或数字（可含空格、_、.、-）" minlength="2" maxlength="16" autocomplete="username" required></div>
-        <div class="auth-field"><label for="password-input">密码</label><input id="password-input" name="password" type="password" placeholder="密码（至少 10 位）" maxlength="128" autocomplete="current-password" required></div>
-        <div class="auth-field" id="confirm-password-row" hidden><label for="confirm-password-input">确认密码</label><input id="confirm-password-input" type="password" placeholder="再次输入密码" maxlength="128" autocomplete="new-password"></div>
+        <div class="auth-field"><label for="password-input">密码</label><input id="password-input" name="password" type="password" placeholder="密码（注册时 5–15 位）" minlength="1" maxlength="128" autocomplete="current-password" required></div>
+        <div class="auth-field" id="confirm-password-row" hidden><label for="confirm-password-input">确认密码</label><input id="confirm-password-input" type="password" placeholder="再次输入密码（5–15 位）" minlength="5" maxlength="15" autocomplete="new-password"></div>
         <button type="submit" id="auth-submit">登录</button>
       </form>
       <p class="auth-hint" id="auth-hint">登录后可查看账户余额、持仓与交易记录。</p>
@@ -396,10 +396,19 @@ function setAuthMode(mode) {
   document.getElementById("auth-title").textContent = authMode === "login" ? "登录 - 公证所交易市场" : "注册 - 公证所交易市场";
   document.getElementById("auth-submit").textContent = authMode === "login" ? "登录" : "创建账户";
   document.getElementById("confirm-password-row").hidden = authMode !== "register";
-  document.getElementById("password-input").autocomplete = authMode === "login" ? "current-password" : "new-password";
+  const passwordInput = document.getElementById("password-input");
+  passwordInput.autocomplete = authMode === "login" ? "current-password" : "new-password";
+  // Keep legacy accounts with longer passwords able to sign in; new registrations
+  // are strictly limited to 5–15 characters in both browser and server validation.
+  passwordInput.minLength = authMode === "register" ? 5 : 1;
+  passwordInput.maxLength = authMode === "register" ? 15 : 128;
+  passwordInput.placeholder = authMode === "register" ? "密码（5–15 位）" : "请输入账户密码";
+  const confirmInput = document.getElementById("confirm-password-input");
+  confirmInput.minLength = 5;
+  confirmInput.maxLength = 15;
   document.getElementById("auth-hint").textContent = authMode === "login"
     ? "登录后可查看账户余额、持仓与交易记录。"
-    : "账户名 2–16 位；密码至少 10 位。首次同名注册会接管旧版玩家档案；请妥善保存密码，目前不提供邮件找回。";
+    : "账户名 2–16 位；密码 5–15 位。首次同名注册会接管旧版玩家档案；请妥善保存密码，目前不提供邮件找回。";
   document.getElementById("auth-message").textContent = "";
   document.getElementById("auth-message").className = "";
 }
@@ -410,8 +419,14 @@ async function submitAuth() {
   const confirm = document.getElementById("confirm-password-input").value;
   const message = document.getElementById("auth-message");
   const submit = document.getElementById("auth-submit");
-  if (authMode === "register" && password !== confirm) {
-    message.textContent = "两次输入的密码不一致。"; message.className = ""; return;
+  if (authMode === "register") {
+    const passwordLength = password.length;
+    if (passwordLength < 5 || passwordLength > 15) {
+      message.textContent = "密码长度必须为 5–15 位。"; message.className = ""; return;
+    }
+    if (password !== confirm) {
+      message.textContent = "两次输入的密码不一致。"; message.className = ""; return;
+    }
   }
   submit.disabled = true;
   message.textContent = authMode === "login" ? "正在验证账户…" : "正在创建账户…";
